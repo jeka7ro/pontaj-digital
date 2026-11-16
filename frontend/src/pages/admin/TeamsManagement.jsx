@@ -20,6 +20,7 @@ export default function TeamsManagement() {
     // Create / Edit form
     const [showModal, setShowModal] = useState(false)
     const [editingTeamId, setEditingTeamId] = useState(null)
+    const [editingSiteName, setEditingSiteName] = useState('')
     const [newName, setNewName] = useState('')
     const [newLeader, setNewLeader] = useState('')
     const [newSite, setNewSite] = useState('')
@@ -27,6 +28,7 @@ export default function TeamsManagement() {
     const [searchQ, setSearchQ] = useState('')
     const [globalSearch, setGlobalSearch] = useState('')
     const [saving, setSaving] = useState(false)
+    const [formError, setFormError] = useState('')
     const [expandedTeam, setExpandedTeam] = useState(null)
 
     const api = useCallback(async (url, opts = {}) => {
@@ -36,8 +38,12 @@ export default function TeamsManagement() {
         })
         if (!r.ok) {
             const text = await r.text()
-            try { throw new Error(JSON.parse(text).detail || 'Eroare') }
-            catch (e) { throw new Error(text || 'Eroare') }
+            let msg = text || 'Eroare'
+            try {
+                const parsed = JSON.parse(text)
+                if (typeof parsed?.detail === 'string') msg = parsed.detail
+            } catch {}
+            throw new Error(msg)
         }
         return r.json()
     }, [token])
@@ -60,8 +66,8 @@ export default function TeamsManagement() {
 
     const fetchSites = useCallback(async () => {
         try {
-            const data = await api('/admin/sites/')
-            setSites(data.sites || [])
+            const data = await api('/admin/sites/?page_size=1000&status=active')
+            setSites((data.sites || []).filter(s => s.status === 'active'))
         } catch (e) { console.error(e) }
     }, [api])
 
@@ -72,10 +78,20 @@ export default function TeamsManagement() {
     }, [fetchTeams, fetchUsers, fetchSites])
 
     const handleSave = async () => {
-        if (!newName.trim() || !newLeader) return
+        setFormError('')
+        const trimmedName = newName.trim()
+        if (!trimmedName || trimmedName.length < 2) {
+            setFormError('Te rugăm să introduci numele echipei (minim 2 caractere).')
+            return
+        }
         setSaving(true)
         try {
-            const payload = { name: newName, team_leader_id: newLeader, site_id: newSite || null, member_ids: newMembers }
+            const payload = {
+                name: trimmedName,
+                team_leader_id: newLeader || null,
+                site_id: newSite || null,
+                member_ids: newMembers,
+            }
             if (editingTeamId) {
                 await api(`/admin/teams/${editingTeamId}`, { method: 'PUT', body: JSON.stringify(payload) })
             } else {
@@ -83,14 +99,17 @@ export default function TeamsManagement() {
             }
             setShowModal(false)
             setEditingTeamId(null)
+            setEditingSiteName('')
             setNewName('')
             setNewLeader('')
             setNewSite('')
             setNewMembers([])
+            setSearchQ('')
+            setFormError('')
             fetchTeams()
         } catch (e) {
             console.error(e)
-            openDialog({ type: 'danger', title: 'Eroare', message: e.message || 'A apărut o eroare la salvarea echipei', confirmText: 'OK', cancelText: null })
+            setFormError(e.message || 'A apărut o eroare la salvarea echipei')
         } finally { setSaving(false) }
     }
 
@@ -103,10 +122,13 @@ export default function TeamsManagement() {
 
     const openEditModal = (team) => {
         setEditingTeamId(team.id)
+        setEditingSiteName(team.site_name || '')
         setNewName(team.name || '')
         setNewLeader(team.team_leader_id || '')
         setNewSite(team.site_id || '')
-        setNewMembers([])
+        setNewMembers((team.members || []).map(m => m.user_id))
+        setSearchQ('')
+        setFormError('')
         setShowModal(true)
     }
 
@@ -135,14 +157,9 @@ export default function TeamsManagement() {
         } catch (e) { console.error(e) }
     }
 
-    const leaders = users.filter(u => ['TEAM_LEAD', 'SITE_MANAGER'].includes(u.role_code))
-    const workers = users.filter(u => {
-        if (searchQ) {
-            const q = searchQ.toLowerCase()
-            return u.full_name.toLowerCase().includes(q) || u.employee_code.toLowerCase().includes(q)
-        }
-        return true
-    })
+    const leaderRoleCodes = ['TEAM_LEAD', 'SITE_MANAGER', 'ADMIN', 'SUPER_ADMIN', 'LOGISTICA']
+    const managerLeaders = users.filter(u => leaderRoleCodes.includes(u.role_code))
+    const workerLeaders = users.filter(u => !leaderRoleCodes.includes(u.role_code))
 
     const columns = [
         {
@@ -159,10 +176,12 @@ export default function TeamsManagement() {
         {
             key: 'team_leader_name', label: t('teams.team_leader_label'), sortable: true,
             render: (team) => (
-                <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                    <Shield className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{team.team_leader_name}</span>
-                </div>
+                team.team_leader_id ? (
+                    <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                        <Shield className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{team.team_leader_name}</span>
+                    </div>
+                ) : <span className="text-slate-400">Fără șef</span>
             )
         },
         {
@@ -238,7 +257,7 @@ export default function TeamsManagement() {
                     </div>
                     
                     <button
-                        onClick={() => { setEditingTeamId(null); setNewName(''); setNewLeader(''); setNewSite(''); setNewMembers([]); setShowModal(true) }}
+                        onClick={() => { setEditingTeamId(null); setEditingSiteName(''); setNewName(''); setNewLeader(''); setNewSite(''); setNewMembers([]); setSearchQ(''); setFormError(''); setShowModal(true) }}
                         className="flex items-center gap-1.5 px-5 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap"
                     >
                         <Plus className="w-4 h-4" />
@@ -266,20 +285,31 @@ export default function TeamsManagement() {
                                 <input
                                     type="text" value={newName} onChange={e => setNewName(e.target.value)}
                                     placeholder={t('teams.placeholders.name')}
-                                    className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 outline-none"
+                                    className={`w-full px-4 py-2.5 border rounded-xl focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 outline-none ${!newName.trim() && formError ? 'border-red-400 bg-red-50/40' : 'border-slate-200'}`}
                                 />
                             </div>
 
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1">{t('teams.team_leader_label')}</label>
+                                <label className="block text-sm font-semibold text-slate-700 mb-1">{t('teams.team_leader_label')} (Opțional)</label>
                                 <select
                                     value={newLeader} onChange={e => setNewLeader(e.target.value)}
                                     className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 outline-none"
                                 >
-                                    <option value="">{t('teams.choose_leader')}</option>
-                                    {leaders.map(u => (
-                                        <option key={u.id} value={u.id}>{u.full_name} ({u.role_name})</option>
-                                    ))}
+                                    <option value="">Fără șef alocat</option>
+                                    {managerLeaders.length > 0 && (
+                                        <optgroup label="Responsabili & Administratori">
+                                            {managerLeaders.map(u => (
+                                                <option key={u.id} value={u.id}>{u.full_name} ({u.role_name})</option>
+                                            ))}
+                                        </optgroup>
+                                    )}
+                                    {workerLeaders.length > 0 && (
+                                        <optgroup label="Angajați / Muncitori">
+                                            {workerLeaders.map(u => (
+                                                <option key={u.id} value={u.id}>{u.full_name} ({u.employee_code})</option>
+                                            ))}
+                                        </optgroup>
+                                    )}
                                 </select>
                             </div>
 
@@ -290,6 +320,9 @@ export default function TeamsManagement() {
                                     className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 outline-none"
                                 >
                                     <option value="">Fără șantier alocat</option>
+                                    {editingTeamId && newSite && !sites.some(s => s.id === newSite) && (
+                                        <option value={newSite}>{editingSiteName || 'Șantier alocat'} (Inactiv)</option>
+                                    )}
                                     {sites.map(s => (
                                         <option key={s.id} value={s.id}>{s.name}</option>
                                     ))}
@@ -307,8 +340,13 @@ export default function TeamsManagement() {
                                     />
                                 </div>
                                 <div className="border border-slate-200 rounded-xl max-h-60 overflow-y-auto divide-y divide-slate-100 bg-slate-50/50">
-                                    {users.filter(u => ['WORKER', 'SUBCONTRACTOR'].includes(u.role_code)).map(u => {
-                                        if (searchQ && !u.full_name.toLowerCase().includes(searchQ.toLowerCase())) return null
+                                    {users.filter(u => ['WORKER', 'SUBCONTRACTOR', 'TEAM_LEAD'].includes(u.role_code)).map(u => {
+                                        if (searchQ) {
+                                            const q = searchQ.toLowerCase()
+                                            const matchesName = (u.full_name || '').toLowerCase().includes(q)
+                                            const matchesCode = (u.employee_code || '').toLowerCase().includes(q)
+                                            if (!matchesName && !matchesCode) return null
+                                        }
                                         const isSel = newMembers.includes(u.id)
                                         return (
                                             <label key={u.id} className={`flex items-center gap-3 p-3 cursor-pointer hover:bg-blue-50/50 transition-colors ${isSel ? 'bg-blue-50' : ''}`}>
@@ -329,6 +367,12 @@ export default function TeamsManagement() {
                                 </div>
                             </div>
                         </div>
+
+                        {formError && (
+                            <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">
+                                {formError}
+                            </div>
+                        )}
 
                         <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
                             <button onClick={() => setShowModal(false)} className="px-5 py-2.5 text-slate-600 font-semibold hover:bg-slate-100 rounded-xl transition-colors">

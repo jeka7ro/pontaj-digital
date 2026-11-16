@@ -10,7 +10,7 @@ from datetime import datetime, date, timedelta
 import json
 
 from app.database import get_db
-from app.models import Team, TeamMember, TeamDailyComposition, User, Site
+from app.models import Team, TeamMember, TeamDailyComposition, User, ConstructionSite
 from app.api.auth import get_current_user
 
 router = APIRouter(prefix="/teams", tags=["teams"])
@@ -43,8 +43,8 @@ class TeamUpdate(BaseModel):
 class TeamResponse(BaseModel):
     id: str
     name: str
-    team_leader_id: str
-    team_leader_name: str
+    team_leader_id: Optional[str] = None
+    team_leader_name: str = "Fără șef"
     site_id: Optional[str]
     site_name: Optional[str]
     is_active: bool
@@ -96,10 +96,10 @@ def get_my_team(
     if membership:
         team = db.query(Team).filter(Team.id == membership.team_id, Team.is_active == True).first()
         if team:
-            leader = db.query(User).filter(User.id == team.team_leader_id).first()
+            leader = db.query(User).filter(User.id == team.team_leader_id).first() if team.team_leader_id else None
             return {
                 "team_name": team.name,
-                "team_leader_name": leader.full_name if leader else "Necunoscut"
+                "team_leader_name": leader.full_name if leader else "Fără șef"
             }
 
     # Check if user is a team leader
@@ -157,13 +157,13 @@ def get_teams(
             for member, user in members_query
         ]
         
-        site = db.query(Site).filter(Site.id == team.site_id).first() if team.site_id else None
+        site = db.query(ConstructionSite).filter(ConstructionSite.id == team.site_id).first() if team.site_id else None
         
         result.append(TeamResponse(
             id=team.id,
             name=team.name,
             team_leader_id=team.team_leader_id,
-            team_leader_name=team.team_leader.full_name,
+            team_leader_name=team.team_leader.full_name if team.team_leader else "Fără șef",
             site_id=team.site_id,
             site_name=site.name if site else None,
             is_active=team.is_active,
@@ -243,7 +243,7 @@ def create_team(
         for member, user in members_query
     ]
     
-    site = db.query(Site).filter(Site.id == new_team.site_id).first() if new_team.site_id else None
+    site = db.query(ConstructionSite).filter(ConstructionSite.id == new_team.site_id).first() if new_team.site_id else None
     
     return TeamResponse(
         id=new_team.id,
@@ -396,7 +396,7 @@ def create_daily_composition(
         for user in members_query
     ]
     
-    site = db.query(Site).filter(Site.id == composition.site_id).first() if composition.site_id else None
+    site = db.query(ConstructionSite).filter(ConstructionSite.id == composition.site_id).first() if composition.site_id else None
     
     return DailyCompositionResponse(
         id=composition.id,
@@ -451,7 +451,7 @@ def get_daily_compositions(
             for user in members_query
         ]
         
-        site = db.query(Site).filter(Site.id == comp.site_id).first() if comp.site_id else None
+        site = db.query(ConstructionSite).filter(ConstructionSite.id == comp.site_id).first() if comp.site_id else None
         
         result.append(DailyCompositionResponse(
             id=comp.id,
@@ -680,7 +680,7 @@ def get_team_status(
                 # Get site name from latest segment
                 latest_seg = all_segments[-1]
                 if latest_seg.site_id:
-                    site = db.query(Site).filter(Site.id == latest_seg.site_id).first()
+                    site = db.query(ConstructionSite).filter(ConstructionSite.id == latest_seg.site_id).first()
                     if site:
                         status_info["site_name"] = site.name
 

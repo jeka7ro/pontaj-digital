@@ -493,8 +493,8 @@ def create_site(
         installation_type=site_data.installation_type,
         work_start_time=time.fromisoformat(site_data.work_start_time) if site_data.work_start_time else time(7, 0),
         work_end_time=time.fromisoformat(site_data.work_end_time) if site_data.work_end_time else time(16, 0),
-        lunch_break_start=time.fromisoformat(site_data.lunch_break_start) if site_data.lunch_break_start else time(12, 0),
-        lunch_break_end=time.fromisoformat(site_data.lunch_break_end) if site_data.lunch_break_end else time(13, 0),
+        lunch_break_start=site_data.lunch_break_start[:5] if site_data.lunch_break_start else "12:00",
+        lunch_break_end=site_data.lunch_break_end[:5] if site_data.lunch_break_end else "13:00",
         max_overtime_minutes=site_data.max_overtime_minutes if site_data.max_overtime_minutes is not None else 120
     )
     
@@ -578,9 +578,9 @@ def update_site(
     if site_data.work_end_time is not None:
         site.work_end_time = time.fromisoformat(site_data.work_end_time) if site_data.work_end_time else None
     if site_data.lunch_break_start is not None:
-        site.lunch_break_start = time.fromisoformat(site_data.lunch_break_start) if site_data.lunch_break_start else None
+        site.lunch_break_start = site_data.lunch_break_start[:5] if site_data.lunch_break_start else None
     if site_data.lunch_break_end is not None:
-        site.lunch_break_end = time.fromisoformat(site_data.lunch_break_end) if site_data.lunch_break_end else None
+        site.lunch_break_end = site_data.lunch_break_end[:5] if site_data.lunch_break_end else None
     if site_data.max_overtime_minutes is not None:
         site.max_overtime_minutes = site_data.max_overtime_minutes
     

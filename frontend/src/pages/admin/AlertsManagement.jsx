@@ -25,20 +25,15 @@ export default function AlertsManagement() {
         try {
             setLoading(true);
             const [sitesRes, usersRes] = await Promise.all([
-                api.get('/admin/sites/'),
-                api.get('/admin/users/')
+                api.get('/admin/sites/', { params: { page_size: 1000, status: 'active' } }),
+                api.get('/admin/users/', { params: { page_size: 1000, is_active: true } })
             ]);
-            setSites(sitesRes.data || []);
-            setUsers(usersRes.data || []);
+            setSites(Array.isArray(sitesRes.data?.sites) ? sitesRes.data.sites : (Array.isArray(sitesRes.data) ? sitesRes.data : []));
+            setUsers(Array.isArray(usersRes.data?.users) ? usersRes.data.users : (Array.isArray(usersRes.data) ? usersRes.data : []));
             
-            // We don't have an admin GET /alerts/ yet, but for simplicity we can just simulate it or we need to create one.
-            // Wait, I didn't create a GET /alerts for Admin to see ALL alerts including history.
-            // Let's create a mockup array for now, or use the active ones.
-            // Actually, I need to fetch active alerts. I'll use a mocked list until I add the admin endpoint, or just create it.
-            // Let's assume we will add `GET /alerts/all` in backend.
             try {
-                const alertsRes = await api.get('/alerts/all'); // Will add this to backend
-                setAlerts(alertsRes.data || []);
+                const alertsRes = await api.get('/alerts/all');
+                setAlerts(Array.isArray(alertsRes.data) ? alertsRes.data : []);
             } catch (e) {
                 setAlerts([]);
             }
@@ -47,6 +42,17 @@ export default function AlertsManagement() {
             showToast('error', 'Eroare la încărcarea datelor');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleDelete = async (alertId) => {
+        try {
+            await api.delete(`/alerts/${alertId}`);
+            showToast('success', 'Mesaj șters!');
+            fetchData();
+        } catch (error) {
+            console.error('Error deleting alert', error);
+            showToast('error', 'Eroare la ștergerea mesajului');
         }
     };
 
@@ -211,7 +217,7 @@ export default function AlertsManagement() {
                                     </div>
                                 </div>
                                 <div>
-                                    <button className="text-red-500 hover:bg-red-50 p-2 rounded-2xl transition-colors" title="Șterge">
+                                    <button onClick={() => handleDelete(alert.id)} className="text-red-500 hover:bg-red-50 p-2 rounded-2xl transition-colors" title="Șterge">
                                         <Trash2 className="w-5 h-5" />
                                     </button>
                                 </div>

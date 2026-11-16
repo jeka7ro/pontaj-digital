@@ -16,7 +16,7 @@ router = APIRouter(prefix="/admin/teams", tags=["admin-teams"])
 
 class AdminTeamCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=255)
-    team_leader_id: str
+    team_leader_id: Optional[str] = None
     site_id: Optional[str] = None
     member_ids: List[str] = Field(default_factory=list)
 
@@ -26,14 +26,31 @@ class AdminTeamUpdate(BaseModel):
     team_leader_id: Optional[str] = None
     site_id: Optional[str] = None
     is_active: Optional[bool] = None
+    member_ids: Optional[List[str]] = None
+
+
+def _normalize_optional_id(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    trimmed = value.strip()
+    return trimmed or None
+
+
+def _add_team_members(db: Session, team_id: str, member_ids: List[str]) -> None:
+    today = get_local_today()
+    for uid in dict.fromkeys(m for m in member_ids if m):
+        db.add(TeamMember(team_id=team_id, user_id=uid, joined_date=today, is_active=True))
 
 
 def team_to_dict(team, db):
     """Convert a Team to a dict with leader & member details."""
-    leader = db.query(User).filter(User.id == team.team_leader_id).first()
+    leader = db.query(User).filter(User.id == team.team_leader_id).first() if team.team_leader_id else None
     site = db.query(ConstructionSite).filter(ConstructionSite.id == team.site_id).first() if team.site_id else None
 
-    members_db = db.query(TeamMember).filter(TeamMember.team_id == team.id).all()
+    members_db = db.query(TeamMember).filter(
+        TeamMember.team_id == team.id,
+        TeamMember.is_active == True,
+    ).all()
     members = []
     for tm in members_db:
         u = db.query(User).filter(User.id == tm.user_id).first()
@@ -50,7 +67,7 @@ def team_to_dict(team, db):
         "id": team.id,
         "name": team.name,
         "team_leader_id": team.team_leader_id,
-        "team_leader_name": leader.full_name if leader else "N/A",
+        "team_leader_name": leader.full_name if leader else "Fără șef",
         "site_id": team.site_id,
         "site_name": site.name if site else None,
         "is_active": team.is_active,
@@ -77,23 +94,31 @@ def create_team(
     current_admin: Admin = Depends(get_current_admin),
 ):
     """Create a new team (admin)."""
-    leader = db.query(User).filter(User.id == data.team_leader_id).first()
-    if not leader:
-        raise HTTPException(status_code=404, detail="Liderul nu a fost găsit")
+    leader_id = _normalize_optional_id(data.team_leader_id)
+    site_id = _normalize_optional_id(data.site_id)
+
+    leader = None
+    if leader_id:
+        leader = db.query(User).filter(User.id == leader_id).first()
+        if not leader:
+            raise HTTPException(status_code=404, detail="Șeful de echipă selectat nu a fost găsit")
+
+    if site_id:
+        site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+        if not site:
+            raise HTTPException(status_code=404, detail="Șantierul selectat nu a fost găsit")
 
     team = Team(
-        name=data.name,
-        team_leader_id=data.team_leader_id,
-        organization_id=leader.organization_id,
-        site_id=data.site_id,
+        name=data.name.strip(),
+        team_leader_id=leader_id,
+        organization_id=leader.organization_id if leader else current_admin.organization_id,
+        site_id=site_id,
         is_active=True,
     )
     db.add(team)
     db.flush()
 
-    # Add members
-    for uid in data.member_ids:
-        db.add(TeamMember(team_id=team.id, user_id=uid, joined_date=get_local_today()))
+    _add_team_members(db, team.id, data.member_ids)
 
     db.commit()
     db.refresh(team)
@@ -101,6 +126,7 @@ def create_team(
 
 
 @router.put("/{team_id}")
+@router.patch("/{team_id}")
 def update_team(
     team_id: str,
     data: AdminTeamUpdate,
@@ -113,13 +139,26 @@ def update_team(
         raise HTTPException(status_code=404, detail="Echipa nu a fost găsită")
 
     if data.name is not None:
-        team.name = data.name
-    if data.team_leader_id is not None:
-        team.team_leader_id = data.team_leader_id
-    if data.site_id is not None:
-        team.site_id = data.site_id
+        team.name = data.name.strip()
+    if "team_leader_id" in data.model_fields_set:
+        leader_id = _normalize_optional_id(data.team_leader_id)
+        if leader_id:
+            leader = db.query(User).filter(User.id == leader_id).first()
+            if not leader:
+                raise HTTPException(status_code=404, detail="Șeful de echipă selectat nu a fost găsit")
+        team.team_leader_id = leader_id
+    if "site_id" in data.model_fields_set:
+        site_id = _normalize_optional_id(data.site_id)
+        if site_id:
+            site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+            if not site:
+                raise HTTPException(status_code=404, detail="Șantierul selectat nu a fost găsit")
+        team.site_id = site_id
     if data.is_active is not None:
         team.is_active = data.is_active
+    if data.member_ids is not None:
+        db.query(TeamMember).filter(TeamMember.team_id == team_id).delete()
+        _add_team_members(db, team_id, data.member_ids)
 
     db.commit()
     db.refresh(team)
@@ -142,8 +181,7 @@ def set_team_members(
     db.query(TeamMember).filter(TeamMember.team_id == team_id).delete()
 
     # Add new ones
-    for uid in member_ids:
-        db.add(TeamMember(team_id=team_id, user_id=uid, joined_date=get_local_today()))
+    _add_team_members(db, team_id, member_ids)
 
     db.commit()
     return team_to_dict(team, db)

@@ -137,12 +137,82 @@ def _run_migrations(engine):
         "ALTER TABLE warehouse_items ADD COLUMN IF NOT EXISTS pending_return BOOLEAN DEFAULT FALSE;",
         "ALTER TABLE warehouse_items ADD COLUMN IF NOT EXISTS pending_return_at TIMESTAMP;",
         "ALTER TABLE warehouse_items ADD COLUMN IF NOT EXISTS pending_return_by_id VARCHAR(36);",
+        # Teams: allow optional team_leader_id and point site_id FK to construction_sites
+        "ALTER TABLE teams ALTER COLUMN team_leader_id DROP NOT NULL;",
+        """DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1
+                FROM information_schema.table_constraints AS tc
+                JOIN information_schema.constraint_column_usage AS ccu
+                    ON ccu.constraint_name = tc.constraint_name
+                   AND ccu.table_schema = tc.table_schema
+                WHERE tc.table_name = 'teams'
+                  AND tc.constraint_name = 'teams_site_id_fkey'
+                  AND ccu.table_name = 'sites'
+            ) THEN
+                ALTER TABLE teams DROP CONSTRAINT teams_site_id_fkey;
+            END IF;
+
+            UPDATE teams
+            SET site_id = NULL
+            WHERE site_id IS NOT NULL
+              AND site_id NOT IN (SELECT id FROM construction_sites);
+
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint WHERE conname = 'teams_site_id_fkey'
+            ) THEN
+                ALTER TABLE teams
+                    ADD CONSTRAINT teams_site_id_fkey
+                    FOREIGN KEY (site_id) REFERENCES construction_sites(id) ON DELETE SET NULL;
+            END IF;
+        END $$;""",
+        """DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1
+                FROM information_schema.table_constraints AS tc
+                JOIN information_schema.constraint_column_usage AS ccu
+                    ON ccu.constraint_name = tc.constraint_name
+                   AND ccu.table_schema = tc.table_schema
+                WHERE tc.table_name = 'team_daily_compositions'
+                  AND tc.constraint_name = 'team_daily_compositions_site_id_fkey'
+                  AND ccu.table_name = 'sites'
+            ) THEN
+                ALTER TABLE team_daily_compositions DROP CONSTRAINT team_daily_compositions_site_id_fkey;
+            END IF;
+
+            UPDATE team_daily_compositions
+            SET site_id = NULL
+            WHERE site_id IS NOT NULL
+              AND site_id NOT IN (SELECT id FROM construction_sites);
+
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint WHERE conname = 'team_daily_compositions_site_id_fkey'
+            ) THEN
+                ALTER TABLE team_daily_compositions
+                    ADD CONSTRAINT team_daily_compositions_site_id_fkey
+                    FOREIGN KEY (site_id) REFERENCES construction_sites(id) ON DELETE SET NULL;
+            END IF;
+        END $$;""",
+        # Organizations white-labeling columns sync
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS slug VARCHAR(100);",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS custom_domain VARCHAR(255);",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS logo_url VARCHAR(500);",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS favicon_url VARCHAR(500);",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS primary_color VARCHAR(7) DEFAULT '#3b82f6';",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS secondary_color VARCHAR(7);",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS support_email VARCHAR(255);",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS plan_tier VARCHAR(50) DEFAULT 'basic';",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS max_users INTEGER;",
+        "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS features JSON;",
     ]
     try:
         with engine.connect() as conn:
             for sql in migrations:
                 try:
-                    conn.execute(text(sql))
+                    with conn.begin_nested():
+                        conn.execute(text(sql))
                 except Exception:
                     pass
             conn.commit()
@@ -536,6 +606,7 @@ uploads_dir.mkdir(exist_ok=True)
 logos_dir = uploads_dir / "logos"
 logos_dir.mkdir(exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
+app.mount("/api/uploads", StaticFiles(directory=str(uploads_dir)), name="api-uploads")
 
 
 # Logo upload endpoint

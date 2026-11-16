@@ -596,7 +596,7 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
                                                 </div>
                                             </div>
                                             <div className="mt-3 flex items-center gap-2">
-                                                <button onClick={() => setPreviewDoc(`${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${doc.file_path}`)} className="flex-1 text-center py-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Deschide</button>
+                                                <button onClick={() => setPreviewDoc(doc.file_path?.startsWith('http') ? doc.file_path : `${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${doc.file_path}`)} className="flex-1 text-center py-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Deschide</button>
                                             </div>
                                             
                                             <button 

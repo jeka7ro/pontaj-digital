@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from datetime import date, datetime
 
 from app.database import get_db
-from app.models import WarehouseItem, WarehouseTransaction, Admin, Vehicle, User, Site, MaterialRequest
+from app.models import WarehouseItem, WarehouseTransaction, Admin, Vehicle, User, Site, ConstructionSite, MaterialRequest
 from app.api.admin_auth import get_current_admin
 from app.storage import upload_file, get_content_type
 import os
@@ -146,7 +146,7 @@ def get_item_transactions(item_id: str, db: Session = Depends(get_db), current_a
     all_admins = {a.id: a.full_name for a in db.query(Admin).all()}
     all_users = {u.id: u.full_name for u in db.query(User).all()}
     all_vehicles = {v.id: v.name for v in db.query(Vehicle).all()}
-    all_sites = {s.id: s.name for s in db.query(Site).all()}
+    all_sites = {s.id: s.name for s in db.query(ConstructionSite).all()}
 
     for t in transactions:
         assigned_user = all_users.get(t.assigned_to_user_id) if t.assigned_to_user_id else None
@@ -501,9 +501,9 @@ def get_linked_request(item_id: str, db: Session = Depends(get_db), current_admi
 
     holder_site = None
     if db_item.current_site_id:
-        holder_site = db.query(Site).filter(Site.id == db_item.current_site_id).first()
+        holder_site = db.query(ConstructionSite).filter(ConstructionSite.id == db_item.current_site_id).first()
     elif matched.site_id:
-        holder_site = db.query(Site).filter(Site.id == matched.site_id).first()
+        holder_site = db.query(ConstructionSite).filter(ConstructionSite.id == matched.site_id).first()
 
     responder_name = matched.responder.full_name if matched.responder else None
 

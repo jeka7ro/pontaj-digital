@@ -170,9 +170,10 @@ def delete_site_photo(
     db: Session = Depends(get_db)
 ):
     """Delete a site photo (admin only)"""
-    role = db.query(Role).filter(Role.id == current_user.role_id).first()
-    if not role or role.code not in ("ADMIN", "SITE_MANAGER"):
-        raise HTTPException(status_code=403, detail="Acces interzis")
+    if not isinstance(current_user, Admin):
+        role = db.query(Role).filter(Role.id == current_user.role_id).first()
+        if not role or role.code not in ("ADMIN", "SITE_MANAGER"):
+            raise HTTPException(status_code=403, detail="Acces interzis")
     
     photo = db.query(SitePhoto).filter(SitePhoto.id == photo_id).first()
     if not photo:

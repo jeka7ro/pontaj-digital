@@ -35,8 +35,8 @@ export default function TimesheetForm() {
 
     const fetchSites = async () => {
         try {
-            const response = await api.get('/admin/sites/', { params: { page_size: 1000 } })
-            setSites(response.data.sites || [])
+            const response = await api.get('/sites/')
+            setSites(Array.isArray(response.data) ? response.data : (response.data?.sites || []))
         } catch (error) {
             console.error('Error fetching sites:', error)
         }

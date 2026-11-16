@@ -321,8 +321,8 @@ class ConstructionSite(Base):
     # Work schedule
     work_start_time = Column(Time, default=time(7, 0))   # Program start (default 07:00)
     work_end_time = Column(Time, default=time(16, 0))     # Program end (default 16:00)
-    lunch_break_start = Column(Time, default=time(12, 0))   # Break start (default 12:00)
-    lunch_break_end = Column(Time, default=time(13, 0))     # Break end (default 13:00)
+    lunch_break_start = Column(String(10), default="12:00")   # Break start (default 12:00)
+    lunch_break_end = Column(String(10), default="13:00")     # Break end (default 13:00)
     max_overtime_minutes = Column(Integer, default=120)    # Max overtime without approval (default 2h)
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -364,15 +364,15 @@ class Team(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
     name = Column(String(255), nullable=False)
-    team_leader_id = Column(String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
-    site_id = Column(String(36), ForeignKey("sites.id", ondelete="SET NULL"))
+    team_leader_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    site_id = Column(String(36), ForeignKey("construction_sites.id", ondelete="SET NULL"), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     
     organization = relationship("Organization")
     team_leader = relationship("User", foreign_keys=[team_leader_id])
-    site = relationship("Site")
+    site = relationship("ConstructionSite")
 
 
 class TeamMember(Base):
@@ -398,13 +398,13 @@ class TeamDailyComposition(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     team_id = Column(String(36), ForeignKey("teams.id", ondelete="CASCADE"), nullable=False)
     date = Column(Date, nullable=False)
-    site_id = Column(String(36), ForeignKey("sites.id", ondelete="SET NULL"))
+    site_id = Column(String(36), ForeignKey("construction_sites.id", ondelete="SET NULL"), nullable=True)
     member_ids = Column(Text, nullable=False)  # JSON array of user IDs
     notes = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     
     team = relationship("Team")
-    site = relationship("Site")
+    site = relationship("ConstructionSite")
 
 
 class SitePhoto(Base):

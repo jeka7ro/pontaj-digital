@@ -203,7 +203,7 @@ def get_timesheet_details(
                 "unit_type": line.unit_type
             })
         
-        site = db.query(Site).filter(Site.id == seg.site_id).first()
+        site = db.query(ConstructionSite).filter(ConstructionSite.id == seg.site_id).first()
         
         segments_data.append({
             "id": seg.id,

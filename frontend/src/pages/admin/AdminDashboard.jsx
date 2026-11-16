@@ -68,8 +68,8 @@ export default function AdminDashboard() {
             if (lastShown === todayStr) return
 
             try {
-                const res = await api.get('/admin/users/')
-                const users = res.data || []
+                const res = await api.get('/admin/users/', { params: { page_size: 1000, is_active: true } })
+                const users = Array.isArray(res.data?.users) ? res.data.users : (Array.isArray(res.data) ? res.data : [])
                 const today = new Date()
                 const todayMonth = today.getMonth() + 1
                 const todayDay = today.getDate()

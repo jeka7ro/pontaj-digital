@@ -42,7 +42,7 @@ export default function SitePhotosPage() {
     useEffect(() => { fetchPhotos() }, [fetchPhotos])
 
     useEffect(() => {
-        api.get('/admin/sites').then(r => {
+        api.get('/admin/sites/', { params: { page_size: 1000, status: 'active' } }).then(r => {
             const data = r.data
             setSites(Array.isArray(data) ? data : Array.isArray(data?.sites) ? data.sites : [])
         }).catch(() => { })

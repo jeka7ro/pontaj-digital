@@ -7,9 +7,7 @@ from datetime import datetime
 from app.database import get_db
 from app.models import User, Alert, AlertAcknowledgement, ConstructionSite, Admin
 from app.api.auth import get_current_user
-
-# Note: In a real app, Admin auth would be separate, but here we assume Admin calls are secured differently or we use a simple check.
-# For simplicity in this demo, we'll allow creating alerts without strict admin token validation (or assume it's handled via a middleware/dependency not fully defined here).
+from app.api.admin_auth import get_current_admin
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -33,14 +31,16 @@ class AlertResponse(BaseModel):
 @router.post("/", response_model=AlertResponse)
 def create_alert(
     alert_in: AlertCreate,
-    db: Session = Depends(get_db)
-    # Ideally: current_admin: Admin = Depends(get_current_admin)
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin)
 ):
     """
     Create a new alert (Admin only)
     """
-    # Hardcoded organization ID for this prototype or fetch from admin context
-    org_id = db.query(Admin).first().organization_id
+    org_id = current_admin.organization_id
+    if not org_id:
+        fallback_admin = db.query(Admin).filter(Admin.organization_id != None).first()
+        org_id = fallback_admin.organization_id if fallback_admin else None
     
     new_alert = Alert(
         organization_id=org_id,
@@ -48,13 +48,54 @@ def create_alert(
         target_type=alert_in.target_type,
         target_id=alert_in.target_id,
         expires_at=alert_in.expires_at,
-        is_active=True
-        # author_id=current_admin.id
+        is_active=True,
+        author_id=current_admin.id
     )
     db.add(new_alert)
     db.commit()
     db.refresh(new_alert)
     return new_alert
+
+
+@router.get("/all")
+def list_all_alerts(
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """List all alerts for admin view"""
+    query = db.query(Alert)
+    if current_admin.organization_id:
+        query = query.filter(Alert.organization_id == current_admin.organization_id)
+    alerts = query.order_by(Alert.created_at.desc()).all()
+    return [
+        {
+            "id": a.id,
+            "message": a.message,
+            "target_type": a.target_type,
+            "target_id": a.target_id,
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+            "author_id": a.author_id,
+            "acknowledgements_count": db.query(AlertAcknowledgement).filter(
+                AlertAcknowledgement.alert_id == a.id
+            ).count(),
+        }
+        for a in alerts
+    ]
+
+
+@router.delete("/{alert_id}")
+def delete_alert(
+    alert_id: str,
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """Delete an alert (Admin only)"""
+    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    db.delete(alert)
+    db.commit()
+    return {"status": "ok"}
 
 @router.get("/active", response_model=List[AlertResponse])
 def get_active_alerts(

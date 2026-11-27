@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Map, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import SearchableSelect from '../SearchableSelect';
 
 const VehicleKmTab = ({ vehicleId, sites = [], t }) => {
     const [entries, setEntries] = useState([]);
@@ -149,11 +150,16 @@ const VehicleKmTab = ({ vehicleId, sites = [], t }) => {
                             <input type="date" required value={form.date} onChange={e => setForm({...form, date: e.target.value})} className="glass-input w-full px-3 py-2 border rounded-2xl bg-white" />
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold text-slate-600 mb-1">Șantier (Opțional)</label>
-                            <select value={form.site_id} onChange={e => setForm({...form, site_id: e.target.value})} className="glass-input w-full px-3 py-2 border rounded-2xl bg-white">
-                                <option value="">-- Fără Șantier --</option>
-                                {sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </select>
+                            <label htmlFor="km-site-select" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Șantier (Opțional)</label>
+                            <SearchableSelect
+                                id="km-site-select"
+                                value={form.site_id}
+                                onChange={(val) => setForm({ ...form, site_id: val })}
+                                placeholder="-- Fără Șantier --"
+                                emptyLabel="-- Fără Șantier --"
+                                searchPlaceholder="Caută șantier..."
+                                options={sites.map(s => ({ value: s.id, label: s.name }))}
+                            />
                         </div>
                         <div>
                             <label className="block text-xs font-semibold text-slate-600 mb-1">Km Parcurși</label>

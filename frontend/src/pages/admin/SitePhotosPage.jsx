@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
 import { useTranslation } from 'react-i18next'
+import SearchableSelect from '../../components/SearchableSelect'
 import {
     Camera, Trash2, ChevronLeft, ChevronRight, Building2,
     User, Calendar, Loader2, Image as ImageIcon, X, Filter,
@@ -136,17 +137,11 @@ export default function SitePhotosPage() {
         photo.photo_path?.startsWith('http') ? photo.photo_path : `${API_BASE}${photo.photo_path}`
 
     return (
-        <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+        <div className="p-4 md:p-8">
             <div className="max-w-7xl mx-auto">
-                {/* Header */}
-                <div className="flex items-center justify-between mb-6">
-                    <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-3">
-                        <div className="w-10 h-10 bg-gradient-to-br from-violet-500 to-purple-600 rounded-xl flex items-center justify-center">
-                            <Camera className="w-5 h-5 text-white" />
-                        </div>
-                        Poze Șantier
-                        <span className="text-base font-normal text-slate-400">({total})</span>
-                    </h1>
+                <div className="mb-5">
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Poze Șantier</h1>
+                    <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-0.5">{total} fotografii</p>
                 </div>
 
                 {/* Toolbar */}
@@ -154,16 +149,17 @@ export default function SitePhotosPage() {
                     <div className="flex items-center justify-between flex-wrap gap-3">
                         <div className="flex items-center gap-3 flex-wrap">
                             {/* Site filter */}
-                            <div className="flex items-center gap-2">
-                                <Filter className="w-4 h-4 text-slate-400" />
-                                <select
+                            <div className="flex items-center gap-2 min-w-[200px]">
+                                <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+                                <SearchableSelect
                                     value={siteFilter}
-                                    onChange={(e) => { setSiteFilter(e.target.value); setPage(1) }}
-                                    className="border border-slate-200 rounded-2xl px-3 py-2 text-sm focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20 outline-none"
-                                >
-                                    <option value="">Toate șantierele</option>
-                                    {sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                </select>
+                                    onChange={(val) => { setSiteFilter(val); setPage(1) }}
+                                    placeholder="Toate șantierele"
+                                    emptyLabel="Toate șantierele"
+                                    searchPlaceholder="Caută șantier..."
+                                    triggerClassName="!min-h-[38px] !py-1.5 !rounded-2xl"
+                                    options={sites.map(s => ({ value: s.id, label: s.name }))}
+                                />
                             </div>
 
                             {/* Select all */}
@@ -271,8 +267,8 @@ export default function SitePhotosPage() {
                                                 autoFocus
                                                 onKeyDown={(e) => e.key === 'Enter' && saveEdit(photo.id)}
                                             />
-                                            <button onClick={() => saveEdit(photo.id)} className="px-2 py-1 bg-violet-500 text-white rounded-2xl text-xs font-semibold">✓</button>
-                                            <button onClick={() => setEditingId(null)} className="px-2 py-1 bg-slate-200 text-slate-600 rounded-2xl text-xs">✕</button>
+                                            <button onClick={() => saveEdit(photo.id)} className="px-2 py-1 bg-violet-500 text-white rounded-2xl text-xs font-semibold"></button>
+                                            <button onClick={() => setEditingId(null)} className="px-2 py-1 bg-slate-200 text-slate-600 rounded-2xl text-xs"></button>
                                         </div>
                                     ) : photo.description ? (
                                         <p className="text-sm text-slate-800 font-medium mb-2 line-clamp-2 cursor-pointer hover:text-violet-600" onClick={() => startEdit(photo)}>
@@ -347,8 +343,8 @@ export default function SitePhotosPage() {
                                                         autoFocus
                                                         onKeyDown={(e) => e.key === 'Enter' && saveEdit(photo.id)}
                                                     />
-                                                    <button onClick={() => saveEdit(photo.id)} className="px-2 py-1 bg-violet-500 text-white rounded-2xl text-xs">✓</button>
-                                                    <button onClick={() => setEditingId(null)} className="px-2 py-1 bg-slate-200 rounded-2xl text-xs">✕</button>
+                                                    <button onClick={() => saveEdit(photo.id)} className="px-2 py-1 bg-violet-500 text-white rounded-2xl text-xs"></button>
+                                                    <button onClick={() => setEditingId(null)} className="px-2 py-1 bg-slate-200 rounded-2xl text-xs"></button>
                                                 </div>
                                             ) : (
                                                 <span

@@ -11,6 +11,21 @@ from app.api.admin_auth import get_current_admin
 
 router = APIRouter(prefix="/admin/fleet/reports", tags=["admin-fleet-reports"])
 
+CURRENCY_ORDER = {"EUR": 0, "RON": 1, "HUF": 2}
+
+
+def _normalize_currency(code: Optional[str]) -> str:
+    cleaned = (code or "EUR").strip().upper()
+    return cleaned or "EUR"
+
+
+def _sort_currency_map(totals: Dict[str, float]) -> Dict[str, float]:
+    return {
+        curr: round(amt, 2)
+        for curr, amt in sorted(totals.items(), key=lambda kv: (CURRENCY_ORDER.get(kv[0], 99), kv[0]))
+    }
+
+
 class FleetReportFilter(BaseModel):
     month: str # YYYY-MM
     vehicle_id: Optional[str] = None
@@ -27,9 +42,12 @@ class FleetReportRow(BaseModel):
     total_fuel_entries: int
     total_liters: float
     total_cost: float
+    costs_by_currency: Dict[str, float] = {}
     avg_consumption: float
     cost_per_km: float
+    cost_per_km_by_currency: Dict[str, float] = {}
     supplier_costs: Dict[str, float]
+    supplier_costs_by_currency: Dict[str, Dict[str, float]] = {}
 
 @router.post("", response_model=List[FleetReportRow])
 def generate_fleet_report(
@@ -75,19 +93,38 @@ def generate_fleet_report(
         
         km_entries = k_query.all()
 
-        # Aggregate data
+        # Aggregate data (separately per currency so mixed EUR/RON/HUF totals never collide)
         km_driven = sum(k.km_driven for k in km_entries)
         total_liters = sum(f.liters for f in fuel_entries)
         total_cost = sum(f.total_cost for f in fuel_entries)
-        
-        supplier_costs = {}
+
+        costs_by_currency_raw: Dict[str, float] = {}
+        supplier_costs: Dict[str, float] = {}
+        supplier_costs_by_currency_raw: Dict[str, Dict[str, float]] = {}
         for f in fuel_entries:
-            sup = f.supplier.upper()
-            supplier_costs[sup] = supplier_costs.get(sup, 0) + f.total_cost
+            sup = (f.supplier or "ALTUL").upper()
+            curr = _normalize_currency(f.currency)
+            amt = float(f.total_cost or 0.0)
+            costs_by_currency_raw[curr] = costs_by_currency_raw.get(curr, 0.0) + amt
+            supplier_costs[sup] = supplier_costs.get(sup, 0.0) + amt
+            if sup not in supplier_costs_by_currency_raw:
+                supplier_costs_by_currency_raw[sup] = {}
+            supplier_costs_by_currency_raw[sup][curr] = supplier_costs_by_currency_raw[sup].get(curr, 0.0) + amt
+
+        costs_by_currency = _sort_currency_map(costs_by_currency_raw)
+        supplier_costs_by_currency = {
+            sup: _sort_currency_map(curr_map)
+            for sup, curr_map in supplier_costs_by_currency_raw.items()
+        }
 
         # Calculate averages
         avg_consumption = (total_liters / km_driven * 100) if km_driven > 0 else 0
         cost_per_km = (total_cost / km_driven) if km_driven > 0 else 0
+        cost_per_km_by_currency = (
+            _sort_currency_map({curr: amt / km_driven for curr, amt in costs_by_currency_raw.items()})
+            if km_driven > 0
+            else {}
+        )
 
         # Try to guess primary site if not filtered
         primary_site_name = None
@@ -123,9 +160,12 @@ def generate_fleet_report(
                 total_fuel_entries=len(fuel_entries),
                 total_liters=round(total_liters, 2),
                 total_cost=round(total_cost, 2),
+                costs_by_currency=costs_by_currency,
                 avg_consumption=round(avg_consumption, 2),
                 cost_per_km=round(cost_per_km, 2),
-                supplier_costs={k: round(v, 2) for k, v in supplier_costs.items()}
+                cost_per_km_by_currency=cost_per_km_by_currency,
+                supplier_costs={k: round(v, 2) for k, v in supplier_costs.items()},
+                supplier_costs_by_currency=supplier_costs_by_currency,
             ))
 
     return results

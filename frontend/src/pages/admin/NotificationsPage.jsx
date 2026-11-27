@@ -91,21 +91,19 @@ export default function NotificationsPage() {
     const today = new Date().toLocaleDateString('ro-RO', { timeZone: 'Europe/Berlin',  day: 'numeric', month: 'long', year: 'numeric' })
 
     return (
-        <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+        <div className="p-4 md:p-8">
             <div className="max-w-6xl mx-auto">
                 {/* Header */}
-                <div className="flex items-center justify-between mb-6">
-                    <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-3">
-                        <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-red-600 rounded-xl flex items-center justify-center">
-                            <Bell className="w-5 h-5 text-white" />
-                        </div>
-                        Notificări
-                        <span className="text-base font-normal text-slate-400">({total} evenimente)</span>
-                    </h1>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Notificări</h1>
+                        <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{total} evenimente</span>
+                    </div>
                     <button
+                        type="button"
                         onClick={fetchEvents}
                         disabled={loading}
-                        className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors shadow-sm"
+                        className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
                     >
                         <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                         Actualizează
@@ -141,13 +139,13 @@ export default function NotificationsPage() {
                             >
                                 <option value="">Toate evenimentele</option>
                                 <option value="check_in">🟢 Intrări</option>
-                                <option value="check_out">🔴 Ieșiri</option>
-                                <option value="break_start">☕ Pauze</option>
-                                <option value="break_end">🔄 Reveniri</option>
+                                <option value="check_out">Ieșiri</option>
+                                <option value="break_start">Pauze</option>
+                                <option value="break_end">Reveniri</option>
                             </select>
                         </div>
                         {/* Today date badge */}
-                        <div className="flex items-center gap-2 text-sm text-slate-500 bg-slate-50 px-3 py-2 rounded-full">
+                        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3.5 py-2 rounded-xl">
                             <Calendar className="w-4 h-4" />
                             <span className="font-medium">{today}</span>
                         </div>
@@ -217,7 +215,7 @@ export default function NotificationsPage() {
                                             </td>
                                             {/* Time */}
                                             <td className="px-5 py-3.5">
-                                                <span className="text-sm font-mono font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
+                                                <span className="text-sm tabular-nums font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
                                                     {formatTime(evt.time)}
                                                 </span>
                                             </td>

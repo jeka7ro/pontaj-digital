@@ -53,20 +53,22 @@ export default function History() {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/30">
+        <div className="min-h-screen apple-canvas-ambient">
             {/* Header */}
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
-                <div className="max-w-md mx-auto px-4 py-4">
+            <div className="sticky top-0 z-30 apple-glass border-b border-black/[0.06]">
+                <div className="max-w-md mx-auto px-4 py-3.5">
                     <div className="flex items-center gap-3">
                         <button
+                            type="button"
+                            aria-label="Înapoi"
                             onClick={() => navigate(-1)}
-                            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+                            className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-black/[0.05] text-slate-700 rounded-full transition-colors"
                         >
-                            <ArrowLeft className="w-5 h-5" />
+                            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
                         </button>
                         <div>
-                            <h1 className="text-lg font-bold">Istoricul Meu</h1>
-                            <p className="text-xs text-blue-100">Ore, pauze și activități</p>
+                            <h1 className="text-lg font-bold text-slate-900">Istoricul Meu</h1>
+                            <p className="text-xs text-slate-500">Ore, pauze și activități</p>
                         </div>
                     </div>
                 </div>
@@ -169,14 +171,14 @@ export default function History() {
                                         )}
                                     </div>
                                     <div className="flex items-center gap-4 text-xs text-slate-600">
-                                        <span>🕐 {new Date(seg.check_in).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' })}</span>
+                                        <span>{new Date(seg.check_in).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' })}</span>
                                         {seg.check_out && (
                                             <span>→ {new Date(seg.check_out).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' })}</span>
                                         )}
                                         <span className="font-bold text-blue-600">{formatHoursMinutes(seg.worked_hours)}</span>
                                     </div>
                                     {seg.break_hours > 0 && (
-                                        <div className="text-xs text-orange-600">☕ Pauză: {formatHoursMinutes(seg.break_hours)}</div>
+                                        <div className="text-xs text-orange-600">Pauză: {formatHoursMinutes(seg.break_hours)}</div>
                                     )}
                                     {seg.geofence_pause_hours > 0 && (
                                         <div className="text-xs text-red-500 flex items-center gap-1">

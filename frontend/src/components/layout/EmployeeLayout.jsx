@@ -1,6 +1,6 @@
 import React from 'react'
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Home, PackageOpen, Wrench, AlertTriangle, Calendar, Car } from 'lucide-react'
+import { Home, PackageOpen, Wrench, AlertTriangle, Car } from 'lucide-react'
 
 export default function EmployeeLayout() {
     const location = useLocation()
@@ -27,61 +27,102 @@ export default function EmployeeLayout() {
     }
 
     return (
-        <div className="flex flex-col min-h-[100dvh] bg-slate-50">
+        <div className="flex flex-col min-h-[100dvh] apple-canvas-ambient">
             {/* Main Content Area */}
-            <main className="flex-grow flex flex-col pb-24">
+            <main className="flex-grow flex flex-col min-w-0 pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))]">
                 <Outlet />
             </main>
 
-            {/* Bottom Navigation Bar (Glossy Glass Theme) */}
-            <nav className="fixed bottom-0 left-0 right-0 bg-blue-100/40 backdrop-blur-xl border-4 border-b-0 border-white/80 px-1 py-3 flex justify-between items-center shadow-[0_-10px_25px_rgba(59,130,246,0.5)] z-50 rounded-t-3xl">
-                
-                {/* 1. Removed Istoric to keep Home perfectly centered */}
-
-                {/* 2. Materiale (Orange) */}
-                <NavLink 
-                    to="/material-requests" 
-                    className={({isActive}) => `flex flex-col items-center p-1 w-[56px] transition-all ${isActive ? 'text-orange-600 scale-110 drop-shadow-md' : (isHome ? 'text-orange-500/90' : 'text-slate-400')}`}
+            {/* Bottom Navigation Bar (iOS 26 Floating Liquid Glass Capsule) */}
+            <nav
+                aria-label="Navigare angajat"
+                className="ui-glass-toolbar fixed bottom-[max(0.65rem,env(safe-area-inset-bottom,0px))] inset-x-3 max-w-md mx-auto px-2 py-1.5 flex justify-between items-center z-50 rounded-[28px]"
+            >
+                {/* 2. Materiale */}
+                <NavLink
+                    to="/material-requests"
+                    className={({ isActive }) =>
+                        `flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1.5 px-1 rounded-2xl transition-all ${
+                            isActive
+                                ? 'bg-orange-500/12 text-orange-700 scale-[1.03]'
+                                : isHome
+                                    ? 'text-orange-700 hover:bg-black/[0.04]'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-black/[0.04]'
+                        }`
+                    }
                 >
-                    <PackageOpen className="w-6 h-6 mb-1.5" />
-                    <span className="text-[10px] font-bold truncate w-full text-center">Materiale</span>
+                    <PackageOpen className="w-5 h-5 mb-0.5" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold truncate max-w-full text-center">Materiale</span>
                 </NavLink>
 
-                {/* 3. Inventar (Green/Teal) */}
-                <NavLink 
-                    to="/my-inventory" 
-                    className={({isActive}) => `flex flex-col items-center p-1 w-[56px] transition-all ${isActive ? 'text-emerald-600 scale-110 drop-shadow-md' : (isHome ? 'text-emerald-600/90' : 'text-slate-400')}`}
+                {/* 3. Inventar */}
+                <NavLink
+                    to="/my-inventory"
+                    className={({ isActive }) =>
+                        `flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1.5 px-1 rounded-2xl transition-all ${
+                            isActive
+                                ? 'bg-emerald-500/12 text-emerald-700 scale-[1.03]'
+                                : isHome
+                                    ? 'text-emerald-700 hover:bg-black/[0.04]'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-black/[0.04]'
+                        }`
+                    }
                 >
-                    <Wrench className="w-6 h-6 mb-1.5" />
-                    <span className="text-[10px] font-bold">Inventar</span>
+                    <Wrench className="w-5 h-5 mb-0.5" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold truncate max-w-full text-center">Inventar</span>
                 </NavLink>
 
-                {/* 4. Acasă (Home) - Centered Glossy Glass 3D Button */}
-                <div className="relative flex justify-center w-[72px]">
+                {/* 4. Acasă (Home) - Centered Floating iOS Liquid Glass Button */}
+                <div className="relative flex justify-center w-[68px] shrink-0">
                     <button
+                        type="button"
                         onClick={handleHomePress}
-                        className={`absolute -top-12 flex flex-col items-center justify-center w-[72px] h-[72px] text-white rounded-full transition-all active:scale-95 border-4 border-white/80 backdrop-blur-xl bg-gradient-to-b from-blue-500 via-blue-600 to-blue-700 shadow-[0_10px_25px_rgba(59,130,246,0.6),inset_0_2px_6px_rgba(255,255,255,0.9),inset_0_-2px_6px_rgba(0,0,0,0.2)] ${isHome ? 'ring-4 ring-blue-400/30 scale-105' : 'ring-2 ring-blue-300/20'}`}
+                        aria-label="Acasă"
+                        style={{
+                            background: 'var(--tenant-accent-gradient)',
+                            color: 'var(--tenant-accent-fg)',
+                            boxShadow: isHome
+                                ? '0 10px 24px var(--tenant-accent-shadow), 0 0 0 4px var(--tenant-accent-soft), inset 0 1px 0 rgba(255,255,255,0.45)'
+                                : '0 10px 24px var(--tenant-accent-shadow), inset 0 1px 0 rgba(255,255,255,0.45)',
+                        }}
+                        className={`-mt-7 flex items-center justify-center w-[60px] h-[60px] rounded-full transition-all active:scale-95 border-[3px] border-white/90 dark:border-[#1C1C1E]/90 ${isHome ? 'scale-105' : ''}`}
                     >
-                        <Home className="w-8 h-8 drop-shadow-md" />
+                        <Home className="w-7 h-7 drop-shadow-sm" aria-hidden="true" />
                     </button>
                 </div>
 
-                {/* 5. Curățenie (Purple) */}
-                <NavLink 
-                    to="/vehicle-cleaning" 
-                    className={({isActive}) => `flex flex-col items-center p-1 w-[56px] transition-all ${isActive ? 'text-purple-600 scale-110 drop-shadow-md' : (isHome ? 'text-purple-500/90' : 'text-slate-400')}`}
+                {/* 5. Flotă */}
+                <NavLink
+                    to="/vehicle-cleaning"
+                    className={({ isActive }) =>
+                        `flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1.5 px-1 rounded-2xl transition-all ${
+                            isActive
+                                ? 'bg-purple-500/12 text-purple-700 scale-[1.03]'
+                                : isHome
+                                    ? 'text-purple-700 hover:bg-black/[0.04]'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-black/[0.04]'
+                        }`
+                    }
                 >
-                    <Car className="w-6 h-6 mb-1.5" />
-                    <span className="text-[10px] font-bold">Flotă</span>
+                    <Car className="w-5 h-5 mb-0.5" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold truncate max-w-full text-center">Flotă</span>
                 </NavLink>
 
-                {/* 6. Sesizări (Red) */}
-                <NavLink 
-                    to="/sesizari" 
-                    className={({isActive}) => `flex flex-col items-center p-1 w-[56px] transition-all ${isActive ? 'text-red-600 scale-110 drop-shadow-md' : (isHome ? 'text-red-500/90' : 'text-slate-400')}`}
+                {/* 6. Sesizări */}
+                <NavLink
+                    to="/sesizari"
+                    className={({ isActive }) =>
+                        `flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1.5 px-1 rounded-2xl transition-all ${
+                            isActive
+                                ? 'bg-red-500/12 text-red-700 scale-[1.03]'
+                                : isHome
+                                    ? 'text-red-700 hover:bg-black/[0.04]'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-black/[0.04]'
+                        }`
+                    }
                 >
-                    <AlertTriangle className="w-6 h-6 mb-1.5" />
-                    <span className="text-[10px] font-bold">Sesizări</span>
+                    <AlertTriangle className="w-5 h-5 mb-0.5" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold truncate max-w-full text-center">Sesizări</span>
                 </NavLink>
             </nav>
         </div>

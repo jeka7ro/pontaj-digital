@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Plus, Building2, Calendar, FileText, Trash2, X, Image as ImageIcon, Download, ChevronLeft, ChevronRight, Search, Pencil } from 'lucide-react'
 import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
+import SearchableSelect from '../../components/SearchableSelect'
 
 export default function DeliveriesManagement() {
     const [deliveries, setDeliveries] = useState([])
@@ -169,10 +170,10 @@ export default function DeliveriesManagement() {
 
     return (
         <div className="p-6 max-w-7xl mx-auto space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Livrări Logistica</h1>
-                </div>
+            <div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Livrări Logistica</h1>
+            </div>
+            <div className="flex flex-col sm:flex-row justify-end items-start sm:items-center gap-4">
                 <div className="flex items-center gap-3 w-full sm:w-auto">
                     <div style={{ position: 'relative' }} className="flex-1 sm:w-64">
                         <Search className="w-4 h-4 text-slate-400" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', zIndex: 1 }} />
@@ -388,22 +389,19 @@ export default function DeliveriesManagement() {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="delivery-site-select" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">
                                     Șantier *
                                 </label>
-                                <select
+                                <SearchableSelect
+                                    id="delivery-site-select"
                                     required
                                     value={formData.site_id}
-                                    onChange={(e) => setFormData({ ...formData, site_id: e.target.value })}
-                                    className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <option value="">-- Selectează Șantierul --</option>
-                                    {sites.map(site => (
-                                        <option key={site.id} value={site.id}>
-                                            {site.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    onChange={(val) => setFormData({ ...formData, site_id: val })}
+                                    placeholder="-- Selectează Șantierul --"
+                                    emptyLabel="-- Selectează Șantierul --"
+                                    searchPlaceholder="Caută șantier..."
+                                    options={sites.map(site => ({ value: site.id, label: site.name }))}
+                                />
                             </div>
 
                             <div>

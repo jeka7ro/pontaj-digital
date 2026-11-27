@@ -53,6 +53,13 @@ def get_fuel_entries(
     current_admin: Admin = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
+    v = db.query(Vehicle).filter(
+        Vehicle.id == vehicle_id,
+        Vehicle.organization_id == current_admin.organization_id
+    ).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Vehicul negasit")
+
     entries = db.query(VehicleFuelEntry).filter(
         VehicleFuelEntry.vehicle_id == vehicle_id
     ).order_by(VehicleFuelEntry.date.desc(), VehicleFuelEntry.created_at.desc()).all()
@@ -78,6 +85,8 @@ def create_fuel_entry(
         except ValueError:
             pass
 
+    normalized_currency = (payload.currency or "EUR").strip().upper()[:10] or "EUR"
+
     entry = VehicleFuelEntry(
         id=str(uuid.uuid4()),
         vehicle_id=payload.vehicle_id,
@@ -89,7 +98,7 @@ def create_fuel_entry(
         city=payload.city,
         liters=payload.liters,
         total_cost=payload.total_cost,
-        currency=payload.currency,
+        currency=normalized_currency,
         site_id=payload.site_id,
         notes=payload.notes,
     )
@@ -107,6 +116,12 @@ async def upload_receipt(
 ):
     entry = db.query(VehicleFuelEntry).filter(VehicleFuelEntry.id == entry_id).first()
     if not entry:
+        raise HTTPException(status_code=404, detail="Alimentare negasita")
+    v = db.query(Vehicle).filter(
+        Vehicle.id == entry.vehicle_id,
+        Vehicle.organization_id == current_admin.organization_id
+    ).first()
+    if not v:
         raise HTTPException(status_code=404, detail="Alimentare negasita")
 
     file_ext = file.filename.split(".")[-1]

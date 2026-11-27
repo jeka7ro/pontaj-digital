@@ -53,7 +53,8 @@ def list_material_requests(
     check_mr_permission(current_admin)
     q = db.query(MaterialRequest).options(
         joinedload(MaterialRequest.site),
-        joinedload(MaterialRequest.user)
+        joinedload(MaterialRequest.user),
+        joinedload(MaterialRequest.responder),
     ).filter(MaterialRequest.organization_id == current_admin.organization_id)
     if status_filter and status_filter != "all":
         q = q.filter(MaterialRequest.status == status_filter)

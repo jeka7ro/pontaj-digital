@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Search, CheckCircle2, AlertCircle, Clock, Users, Building2, User } from 'lucide-react';
 import api from '../../lib/api';
 import { useUIStore } from '../../store/uiStore';
+import SearchableSelect from '../../components/SearchableSelect';
 
 export default function AlertsManagement() {
     const [alerts, setAlerts] = useState([]);
@@ -78,10 +79,10 @@ export default function AlertsManagement() {
 
     return (
         <div className="p-6 max-w-6xl mx-auto">
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-800">Avizier Digital (Alerte)</h1>
-                    <p className="text-slate-500">Trimite mesaje și alerte instantanee către muncitori</p>
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Avizier Digital (Alerte)</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Trimite mesaje și alerte instantanee către muncitori</p>
                 </div>
                 <button
                     onClick={() => setIsCreating(true)}
@@ -124,35 +125,33 @@ export default function AlertsManagement() {
 
                             {formData.target_type === 'SITE' && (
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Alege Șantierul</label>
-                                    <select
+                                    <label htmlFor="alert-site-select" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Alege Șantierul</label>
+                                    <SearchableSelect
+                                        id="alert-site-select"
                                         required
-                                        className="w-full p-3 border border-slate-300 rounded-2xl focus:ring-2 focus:ring-blue-500"
                                         value={formData.target_id}
-                                        onChange={e => setFormData({...formData, target_id: e.target.value})}
-                                    >
-                                        <option value="">-- Selectează --</option>
-                                        {sites.map(s => (
-                                            <option key={s.id} value={s.id}>{s.name}</option>
-                                        ))}
-                                    </select>
+                                        onChange={(val) => setFormData({ ...formData, target_id: val })}
+                                        placeholder="-- Selectează --"
+                                        emptyLabel="-- Selectează --"
+                                        searchPlaceholder="Caută șantier..."
+                                        options={sites.map(s => ({ value: s.id, label: s.name }))}
+                                    />
                                 </div>
                             )}
 
                             {formData.target_type === 'USER' && (
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Alege Muncitorul</label>
-                                    <select
+                                    <label htmlFor="alert-user-select" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Alege Muncitorul</label>
+                                    <SearchableSelect
+                                        id="alert-user-select"
                                         required
-                                        className="w-full p-3 border border-slate-300 rounded-2xl focus:ring-2 focus:ring-blue-500"
                                         value={formData.target_id}
-                                        onChange={e => setFormData({...formData, target_id: e.target.value})}
-                                    >
-                                        <option value="">-- Selectează --</option>
-                                        {users.map(u => (
-                                            <option key={u.id} value={u.id}>{u.full_name} ({u.employee_code})</option>
-                                        ))}
-                                    </select>
+                                        onChange={(val) => setFormData({ ...formData, target_id: val })}
+                                        placeholder="-- Selectează --"
+                                        emptyLabel="-- Selectează --"
+                                        searchPlaceholder="Caută muncitor..."
+                                        options={users.map(u => ({ value: u.id, label: u.full_name, subLabel: u.employee_code }))}
+                                    />
                                 </div>
                             )}
                         </div>

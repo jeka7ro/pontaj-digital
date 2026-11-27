@@ -65,10 +65,12 @@ export default function SiteDetailView({ site, onBack }) {
             <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-3">
                     <button
+                        type="button"
+                        aria-label="Înapoi"
                         onClick={onBack}
-                        className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                        className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors text-slate-400 hover:text-slate-700 dark:hover:text-white"
                     >
-                        <ArrowLeft className="w-5 h-5" />
+                        <ArrowLeft className="w-5 h-5" aria-hidden="true" />
                     </button>
                     <div>
                         <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -97,33 +99,32 @@ export default function SiteDetailView({ site, onBack }) {
                         className="bg-transparent border-none text-sm text-slate-700 dark:text-slate-300 outline-none w-32 pr-2"
                     />
                     {(startDate || endDate) && (
-                        <button onClick={() => { setStartDate(''); setEndDate('') }} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full mr-1">
-                            <X className="w-3 h-3 text-slate-500" />
+                        <button type="button" aria-label="Șterge filtrul de dată" onClick={() => { setStartDate(''); setEndDate('') }} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full mr-1">
+                            <X className="w-3 h-3 text-slate-500" aria-hidden="true" />
                         </button>
                     )}
                 </div>
             </div>
 
             {/* ─── Tabs ─── */}
-            <div className="flex overflow-x-auto gap-1.5 px-6 py-3 border-b border-slate-100 dark:border-slate-800 custom-scrollbar">
-                {TABS.map(tab => {
-                    const Icon = tab.icon
-                    const isActive = activeTab === tab.id
-                    return (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all whitespace-nowrap ${
-                                isActive
-                                    ? 'bg-blue-600 text-white shadow-sm'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                            }`}
-                        >
-                            <Icon className="w-4 h-4" />
-                            {tab.label}
-                        </button>
-                    )
-                })}
+            <div className="px-6 py-3 border-b border-black/[0.06] dark:border-white/[0.08] overflow-x-auto custom-scrollbar">
+                <div className="ui-segmented">
+                    {TABS.map(tab => {
+                        const Icon = tab.icon
+                        const isActive = activeTab === tab.id
+                        return (
+                            <button
+                                type="button"
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id)}
+                                className={`ui-segment h-8 px-4 text-sm ${isActive ? 'ui-segment-active' : ''}`}
+                            >
+                                <Icon className="w-4 h-4" aria-hidden="true" />
+                                {tab.label}
+                            </button>
+                        )
+                    })}
+                </div>
             </div>
 
             {/* ─── Content ─── */}
@@ -258,7 +259,7 @@ export default function SiteDetailView({ site, onBack }) {
                                             </div>
                                             <div>
                                                 <p className="font-bold text-slate-800 dark:text-white text-sm">{v.name}</p>
-                                                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">{v.plate_number || '—'}</p>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{v.plate_number || '—'}</p>
                                                 <p className="text-xs text-slate-400 capitalize">{v.type} · {v.year}</p>
                                             </div>
                                         </div>

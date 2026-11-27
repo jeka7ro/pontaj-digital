@@ -5,6 +5,7 @@ import {
 import * as XLSX from 'xlsx'
 import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const STORAGE_KEY = 'expenses_filter_pref';
 
@@ -497,33 +498,34 @@ export default function ExpensesManagement() {
 
     return (
         <div className="p-4 md:p-8 max-w-7xl mx-auto">
-            <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
-                    <Wallet className="w-8 h-8 text-blue-600 dark:text-blue-400" />
-                    Management Cheltuieli
-                </h1>
+            <div className="mb-5">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Management Cheltuieli</h1>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+                {/* TAB SWITCHER */}
+                <div className="flex items-center gap-2 bg-slate-200/50 dark:bg-slate-800 p-1.5 rounded-full w-fit">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('expenses')}
+                        className={`px-5 py-2 text-sm font-medium rounded-full transition-all ${activeTab === 'expenses' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                    >
+                        Cheltuieli
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('categories')}
+                        className={`px-5 py-2 text-sm font-medium rounded-full transition-all ${activeTab === 'categories' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                    >
+                        Setări Categorii
+                    </button>
+                </div>
                 <button
+                    type="button"
                     onClick={handleOpenAddModal}
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-full font-medium flex items-center gap-2 shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02]"
+                    className="ui-btn-primary px-5 py-2.5 rounded-full font-medium flex items-center gap-2 transition-all hover:scale-[1.02]"
                 >
                     <Plus className="w-5 h-5" />
                     Adaugă Cheltuială
-                </button>
-            </div>
-
-            {/* TAB SWITCHER */}
-            <div className="flex items-center gap-2 mb-6 bg-slate-200/50 dark:bg-slate-800 p-1.5 rounded-full w-fit">
-                <button
-                    onClick={() => setActiveTab('expenses')}
-                    className={`px-5 py-2 text-sm font-medium rounded-full transition-all ${activeTab === 'expenses' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
-                >
-                    Cheltuieli
-                </button>
-                <button
-                    onClick={() => setActiveTab('categories')}
-                    className={`px-5 py-2 text-sm font-medium rounded-full transition-all ${activeTab === 'categories' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
-                >
-                    Setări Categorii
                 </button>
             </div>
 
@@ -564,27 +566,27 @@ export default function ExpensesManagement() {
                                         onChange={(e) => {setSearchQuery(e.target.value); setPage(1);}}
                                     />
                                 </div>
-                                <div className="relative flex-1 min-w-[100px]">
-                                    <Building2 className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                                    <select 
-                                        className="h-10 pl-8 pr-6 text-[13px] sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-200 appearance-none w-full text-ellipsis overflow-hidden whitespace-nowrap"
+                                <div className="flex-1 min-w-[140px]">
+                                    <SearchableSelect
                                         value={selectedSite}
-                                        onChange={(e) => {setSelectedSite(e.target.value); setPage(1);}}
-                                    >
-                                        <option value="">Toate Șantierele</option>
-                                        {sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                    </select>
+                                        onChange={(val) => { setSelectedSite(val); setPage(1); }}
+                                        placeholder="Toate Șantierele"
+                                        emptyLabel="Toate Șantierele"
+                                        searchPlaceholder="Caută șantier..."
+                                        triggerClassName="!min-h-[40px] !py-1.5 !rounded-full !text-[13px] sm:!text-sm"
+                                        options={sites.map(s => ({ value: s.id, label: s.name }))}
+                                    />
                                 </div>
-                                <div className="relative flex-1 min-w-[100px]">
-                                    <Tag className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                                    <select 
-                                        className="h-10 pl-8 pr-6 text-[13px] sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-200 appearance-none w-full text-ellipsis overflow-hidden whitespace-nowrap"
+                                <div className="flex-1 min-w-[140px]">
+                                    <SearchableSelect
                                         value={selectedCategory}
-                                        onChange={(e) => {setSelectedCategory(e.target.value); setPage(1);}}
-                                    >
-                                        <option value="">Toate Categoriile</option>
-                                        {allCategories.map(c => <option key={c} value={c}>{c}</option>)}
-                                    </select>
+                                        onChange={(val) => { setSelectedCategory(val); setPage(1); }}
+                                        placeholder="Toate Categoriile"
+                                        emptyLabel="Toate Categoriile"
+                                        searchPlaceholder="Caută categorie..."
+                                        triggerClassName="!min-h-[40px] !py-1.5 !rounded-full !text-[13px] sm:!text-sm"
+                                        options={allCategories.map(c => ({ value: c, label: c }))}
+                                    />
                                 </div>
                                 <div className="relative flex-1 min-w-[100px]">
                                     <CalendarDays className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -884,7 +886,7 @@ export default function ExpensesManagement() {
                                 {customCategories.map(cat => {
                                     const badgeStyle = getCategoryStyle(cat.name);
                                     return (
-                                        <div key={cat.id} className="flex items-center justify-between p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full shadow-sm group hover:border-slate-300 dark:hover:border-slate-600 transition-colors pl-4">
+                                        <div key={cat.id} className="flex items-center justify-between p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm group hover:border-slate-300 dark:hover:border-slate-600 transition-colors pl-4">
                                             <div className="flex items-center gap-3 overflow-hidden">
                                                 <span className={badgeStyle.className} style={badgeStyle.style}>
                                                     Aa
@@ -935,22 +937,31 @@ export default function ExpensesManagement() {
                             <form id="expense-form" onSubmit={handleSubmit} className="space-y-4">
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Șantier *</label>
-                                        <select required className="w-full text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" value={formData.site_id} onChange={e => setFormData({...formData, site_id: e.target.value})}>
-                                            <option value="">Alege șantier</option>
-                                            {sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                        </select>
+                                        <label htmlFor="expense-site-select" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Șantier *</label>
+                                        <SearchableSelect
+                                            id="expense-site-select"
+                                            required
+                                            value={formData.site_id}
+                                            onChange={(val) => setFormData({ ...formData, site_id: val })}
+                                            placeholder="Alege șantier"
+                                            emptyLabel="Alege șantier"
+                                            searchPlaceholder="Caută șantier..."
+                                            options={sites.map(s => ({ value: s.id, label: s.name }))}
+                                        />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Categorie *</label>
-                                        <select 
-                                            required 
-                                            className="w-full text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" 
-                                            value={formData.category} 
-                                            onChange={e => setFormData({...formData, category: e.target.value})}
-                                        >
-                                            {allCategories.map(c => <option key={c} value={c}>{c}</option>)}
-                                        </select>
+                                        <label htmlFor="expense-category-select" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Categorie *</label>
+                                        <SearchableSelect
+                                            id="expense-category-select"
+                                            required
+                                            showEmptyOption={false}
+                                            allowClear={false}
+                                            value={formData.category}
+                                            onChange={(val) => setFormData({ ...formData, category: val })}
+                                            placeholder="Alege categorie"
+                                            searchPlaceholder="Caută categorie..."
+                                            options={allCategories.map(c => ({ value: c, label: c }))}
+                                        />
                                     </div>
                                 </div>
 

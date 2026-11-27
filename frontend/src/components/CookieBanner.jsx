@@ -16,32 +16,33 @@ export default function CookieBanner() {
   const handleAccept = () => {
     localStorage.setItem("cookie_consent", "accepted");
     setIsVisible(false);
-    // Aici se inițializează trackere / analitice (ex: Google Analytics),
-    // respectând faptul că NU s-au setat înainte de acceptul explicit.
   };
 
   const handleReject = () => {
     localStorage.setItem("cookie_consent", "rejected");
     setIsVisible(false);
-    // Setările de bază continuă să funcționeze, dar fără tracking.
   };
 
   if (!isVisible) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-[100] p-4 bg-white border-t shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)] sm:p-6">
-      <div className="max-w-[1400px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex gap-4 items-start">
-          <div className="p-2 bg-blue-50 text-blue-600 rounded-full shrink-0">
-            <Info className="w-5 h-5" />
+    <div
+      role="region"
+      aria-label="Preferințe cookies"
+      className="fixed bottom-3 inset-x-3 sm:inset-x-6 max-w-4xl mx-auto z-[100] ui-glass-popover rounded-[22px] p-4 sm:p-5"
+    >
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex gap-3.5 items-start min-w-0">
+          <div className="w-9 h-9 tenant-soft tenant-text rounded-xl flex items-center justify-center shrink-0">
+            <Info className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div>
-            <h3 className="font-semibold text-slate-900 text-sm">
+          <div className="min-w-0">
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
               Ihre Privatsphäre ist uns wichtig
             </h3>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
               Wir verwenden Cookies, um Ihnen das beste Nutzererlebnis zu bieten, den Datenverkehr zu analysieren und Inhalte zu personalisieren. Durch Klicken auf "Akzeptieren" stimmen Sie der Verwendung von Cookies gemäß unserer{" "}
-              <Link to="/datenschutz" className="text-blue-600 hover:underline">
+              <Link to="/datenschutz" className="tenant-text font-medium hover:underline">
                 Datenschutzerklärung
               </Link>
               {" "}zu.
@@ -49,15 +50,17 @@ export default function CookieBanner() {
           </div>
         </div>
         {/* Conform TDDDG: Butoanele de Refuz și Accept trebuie să fie vizual echivalente ca greutate. */}
-        <div className="flex gap-2 w-full sm:w-auto shrink-0">
-          <button 
-            className="flex-1 sm:flex-none px-4 py-2 border border-slate-300 bg-white text-slate-700 rounded-lg hover:bg-slate-50 font-medium transition-colors"
+        <div className="flex gap-2.5 w-full sm:w-auto shrink-0">
+          <button
+            type="button"
+            className="flex-1 sm:flex-none min-h-[44px] ui-btn-secondary rounded-xl text-sm"
             onClick={handleReject}
           >
             Ablehnen
           </button>
-          <button 
-            className="flex-1 sm:flex-none px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+          <button
+            type="button"
+            className="flex-1 sm:flex-none min-h-[44px] px-5 py-2 ui-btn-primary rounded-xl font-semibold text-sm"
             onClick={handleAccept}
           >
             Akzeptieren

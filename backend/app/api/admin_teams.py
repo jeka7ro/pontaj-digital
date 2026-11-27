@@ -42,39 +42,70 @@ def _add_team_members(db: Session, team_id: str, member_ids: List[str]) -> None:
         db.add(TeamMember(team_id=team_id, user_id=uid, joined_date=today, is_active=True))
 
 
-def team_to_dict(team, db):
-    """Convert a Team to a dict with leader & member details."""
-    leader = db.query(User).filter(User.id == team.team_leader_id).first() if team.team_leader_id else None
-    site = db.query(ConstructionSite).filter(ConstructionSite.id == team.site_id).first() if team.site_id else None
+def _build_teams_dicts(teams: list, db: Session) -> list:
+    """Bulk-serialize Team records with leader, site, and member details (zero N+1 queries)."""
+    if not teams:
+        return []
+
+    team_ids = [t.id for t in teams]
+    leader_ids = {t.team_leader_id for t in teams if t.team_leader_id}
+    site_ids = {t.site_id for t in teams if t.site_id}
 
     members_db = db.query(TeamMember).filter(
-        TeamMember.team_id == team.id,
+        TeamMember.team_id.in_(team_ids),
         TeamMember.is_active == True,
     ).all()
-    members = []
-    for tm in members_db:
-        u = db.query(User).filter(User.id == tm.user_id).first()
-        if u:
-            role = db.query(Role).filter(Role.id == u.role_id).first()
-            members.append({
-                "user_id": u.id,
-                "full_name": u.full_name,
-                "employee_code": u.employee_code,
-                "role_name": role.name if role else "N/A",
-            })
 
-    return {
-        "id": team.id,
-        "name": team.name,
-        "team_leader_id": team.team_leader_id,
-        "team_leader_name": leader.full_name if leader else "Fără șef",
-        "site_id": team.site_id,
-        "site_name": site.name if site else None,
-        "is_active": team.is_active,
-        "member_count": len(members),
-        "members": members,
-        "created_at": team.created_at.isoformat() if team.created_at else None,
-    }
+    user_ids = leader_ids | {tm.user_id for tm in members_db if tm.user_id}
+    users_dict = {
+        u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()
+    } if user_ids else {}
+
+    role_ids = {u.role_id for u in users_dict.values() if u.role_id}
+    roles_dict = {
+        r.id: r for r in db.query(Role).filter(Role.id.in_(role_ids)).all()
+    } if role_ids else {}
+
+    sites_dict = {
+        s.id: s for s in db.query(ConstructionSite).filter(ConstructionSite.id.in_(site_ids)).all()
+    } if site_ids else {}
+
+    members_by_team = {}
+    for tm in members_db:
+        u = users_dict.get(tm.user_id)
+        if not u:
+            continue
+        role = roles_dict.get(u.role_id)
+        members_by_team.setdefault(tm.team_id, []).append({
+            "user_id": u.id,
+            "full_name": u.full_name,
+            "employee_code": u.employee_code,
+            "role_name": role.name if role else "N/A",
+        })
+
+    result = []
+    for team in teams:
+        leader = users_dict.get(team.team_leader_id) if team.team_leader_id else None
+        site = sites_dict.get(team.site_id) if team.site_id else None
+        members = members_by_team.get(team.id, [])
+        result.append({
+            "id": team.id,
+            "name": team.name,
+            "team_leader_id": team.team_leader_id,
+            "team_leader_name": leader.full_name if leader else "Fără șef",
+            "site_id": team.site_id,
+            "site_name": site.name if site else None,
+            "is_active": team.is_active,
+            "member_count": len(members),
+            "members": members,
+            "created_at": team.created_at.isoformat() if team.created_at else None,
+        })
+    return result
+
+
+def team_to_dict(team, db):
+    """Convert a Team to a dict with leader & member details."""
+    return _build_teams_dicts([team], db)[0]
 
 
 @router.get("/")
@@ -84,7 +115,7 @@ def list_teams(
 ):
     """List all teams."""
     teams = db.query(Team).order_by(Team.created_at.desc()).all()
-    return {"teams": [team_to_dict(t, db) for t in teams]}
+    return {"teams": _build_teams_dicts(teams, db)}
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
@@ -210,10 +241,11 @@ def get_available_users(
     current_admin: Admin = Depends(get_current_admin),
 ):
     """Get all users that can be team leaders or members."""
+    roles_dict = {r.id: r for r in db.query(Role).all()}
     users = db.query(User).filter(User.is_active == True).all()
     result = []
     for u in users:
-        role = db.query(Role).filter(Role.id == u.role_id).first()
+        role = roles_dict.get(u.role_id)
         result.append({
             "id": u.id,
             "full_name": u.full_name,

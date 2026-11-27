@@ -95,14 +95,17 @@ export default function Dashboard() {
     ]
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/30">
+        <div className="min-h-screen apple-canvas-ambient">
             {/* Header */}
-            <header className="bg-white/80 backdrop-blur-xl border-b border-slate-200/50 sticky top-0 z-50 fade-in">
+            <header className="ui-glass-toolbar sticky top-0 z-50 fade-in">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-                                <Briefcase className="w-5 h-5 text-white" strokeWidth={2.5} />
+                            <div
+                                style={{ background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)' }}
+                                className="w-10 h-10 rounded-xl flex items-center justify-center shadow-sm"
+                            >
+                                <Briefcase className="w-5 h-5" strokeWidth={2.5} aria-hidden="true" />
                             </div>
                             <div>
                                 <h1 className="text-xl font-bold text-slate-900">Pontaj Digital</h1>
@@ -114,15 +117,20 @@ export default function Dashboard() {
                                 <p className="text-sm font-semibold text-slate-900">{user?.full_name}</p>
                                 <p className="text-xs text-slate-500">{user?.role?.name}</p>
                             </div>
-                            <div className="w-11 h-11 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/20 hover:scale-105 transition-transform cursor-pointer">
+                            <div
+                                style={{ background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)' }}
+                                className="w-11 h-11 rounded-xl flex items-center justify-center font-bold shadow-sm hover:scale-105 transition-transform cursor-pointer"
+                            >
                                 {user?.full_name?.charAt(0)}
                             </div>
                             <button
+                                type="button"
+                                aria-label="Deconectare"
                                 onClick={handleLogout}
                                 className="p-2.5 hover:bg-slate-100 rounded-xl transition-colors text-slate-600 hover:text-slate-900"
                                 title="Deconectare"
                             >
-                                <LogOut className="w-5 h-5" />
+                                <LogOut className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
                     </div>
@@ -134,8 +142,7 @@ export default function Dashboard() {
                 {/* Welcome Section */}
                 <div className="slide-up">
                     <h2 className="text-3xl font-bold text-slate-900 mb-2">
-                        Bună, {user?.full_name?.split(' ')[0]}! 👋
-                    </h2>
+                        Bună, {user?.full_name?.split(' ')[0]}! </h2>
                     <p className="text-slate-600">
                         {t('dashboard.welcome_back')}
                     </p>

@@ -60,10 +60,10 @@ const AVV = lazy(() => import('./pages/legal/AVV'))
 // Loading fallback for lazy-loaded pages
 function PageLoader() {
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+        <div className="min-h-screen flex items-center justify-center apple-canvas-ambient">
             <div className="text-center">
-                <Loader2 className="w-10 h-10 animate-spin text-blue-600 mx-auto mb-3" />
-                <p className="text-sm text-slate-600 font-medium">Se încarcă...</p>
+                <Loader2 className="w-10 h-10 animate-spin tenant-text mx-auto mb-3" />
+                <p className="text-sm text-slate-600 dark:text-slate-300 font-medium">Se încarcă...</p>
             </div>
         </div>
     )

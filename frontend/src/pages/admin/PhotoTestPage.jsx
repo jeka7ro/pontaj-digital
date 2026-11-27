@@ -31,15 +31,8 @@ export default function PhotoTestPage() {
                         <ArrowLeft className="w-4 h-4" />
                         Înapoi la Dashboard
                     </button>
-                    <div className="flex items-center gap-4">
-                        <div className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl shadow-lg">
-                            <Camera className="w-8 h-8 text-white" />
-                        </div>
-                        <div>
-                            <h1 className="text-3xl font-bold text-slate-900">Test Încărcare Fotografii</h1>
-                            <p className="text-slate-600 mt-1">Testează funcționalitatea de upload pentru pontaje</p>
-                        </div>
-                    </div>
+                    <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Test Încărcare Fotografii</h1>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">Testează funcționalitatea de upload pentru pontaje</p>
                 </div>
 
                 {/* Test Timesheet ID Input */}
@@ -55,7 +48,7 @@ export default function PhotoTestPage() {
                         placeholder="test-timesheet-123"
                     />
                     <p className="text-sm text-slate-500 mt-2">
-                        💡 Acest ID va fi folosit pentru a asocia fotografiile cu un pontaj specific
+                        Acest ID va fi folosit pentru a asocia fotografiile cu un pontaj specific
                     </p>
                 </div>
 

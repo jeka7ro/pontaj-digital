@@ -121,16 +121,9 @@ export default function AdminMaterialRequests() {
     return (
         <>
             <div className="p-4 md:p-8 max-w-7xl mx-auto">
-                <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-orange-50 dark:bg-orange-900/30 rounded-xl">
-                            <PackageSearch className="w-6 h-6 text-orange-600 dark:text-orange-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-bold text-slate-900 dark:text-white">Necesar Materiale</h1>
-                            <p className="text-xs text-slate-400 mt-0.5">{requests.filter(c => c.status === 'pending').length} în așteptare · {requests.length} total</p>
-                        </div>
-                    </div>
+                <div className="mb-5">
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Necesar Materiale</h1>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">{requests.filter(c => c.status === 'pending').length} în așteptare · {requests.length} total</p>
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
@@ -211,7 +204,7 @@ export default function AdminMaterialRequests() {
                                             }}
                                             className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                                         >
-                                            <td className="px-6 py-4 font-mono text-xs text-slate-500">#{c.id.substring(0, 6).toUpperCase()}</td>
+                                            <td className="px-6 py-4 tabular-nums text-xs text-slate-500">#{c.id.substring(0, 6).toUpperCase()}</td>
                                             <td className="px-6 py-4 font-semibold text-slate-800 dark:text-slate-200">{c.user_name}</td>
                                             <td className="px-6 py-4 text-slate-600 dark:text-slate-300">
                                                 <div className="flex items-center gap-1"><MapPin className="w-3 h-3 text-slate-400" /> {c.site_name}</div>
@@ -372,7 +365,7 @@ export default function AdminMaterialRequests() {
                                         {linkedItems.length > 0 && (
                                             <div className="space-y-2 mb-2 mt-3">
                                                 {linkedItems.map((li, idx) => (
-                                                    <div key={idx} className="flex items-center justify-between bg-indigo-50 dark:bg-indigo-900/20 px-3 py-2 rounded-full border border-indigo-100 dark:border-indigo-800/30">
+                                                    <div key={idx} className="flex items-center justify-between bg-indigo-50 dark:bg-indigo-900/20 px-3.5 py-2.5 rounded-xl border border-indigo-100 dark:border-indigo-800/30">
                                                         <span className="text-sm font-medium text-indigo-900 dark:text-indigo-300">
                                                             {li.qty} {li.unit} x {li.name} {li.inventory_code ? `(${li.inventory_code})` : ''}
                                                         </span>
@@ -434,7 +427,7 @@ export default function AdminMaterialRequests() {
                                         <div className="relative mb-4">
                                             <div className="absolute -left-4 w-4 h-4 rounded-full bg-orange-500 border-2 border-white dark:border-slate-800 shadow" />
                                             <div className="bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-800 rounded-xl p-3">
-                                                <p className="text-[10px] font-bold text-orange-600 uppercase tracking-wider mb-0.5">🚚 Predat pe Șantier</p>
+                                                <p className="text-[10px] font-bold text-orange-600 uppercase tracking-wider mb-0.5">Predat pe Șantier</p>
                                                 {detailReq.admin_response && detailReq.admin_response.includes('[Predat prin:') && (
                                                     <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
                                                         {detailReq.admin_response.match(/\[Predat prin: ([^\]]+)\]/)?.[1] || ''}
@@ -450,9 +443,9 @@ export default function AdminMaterialRequests() {
                                         <div className="relative">
                                             <div className="absolute -left-4 w-4 h-4 rounded-full bg-purple-500 border-2 border-white dark:border-slate-800 shadow" />
                                             <div className="bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-800 rounded-xl p-3">
-                                                <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider mb-0.5">✍️ Confirmat de Muncitor</p>
+                                                <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider mb-0.5">Confirmat de Muncitor</p>
                                                 <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{detailReq.user_name || 'Muncitor'}</p>
-                                                <p className="text-xs text-purple-500 mt-1 font-medium">Semnat digital ✓</p>
+                                                <p className="text-xs text-purple-500 mt-1 font-medium">Semnat digital </p>
                                             </div>
                                         </div>
                                     )}

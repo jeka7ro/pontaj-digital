@@ -86,13 +86,14 @@ export default function AdminOverview() {
 
         if (refreshTimer.current) clearInterval(refreshTimer.current)
         refreshTimer.current = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return
             fetchStats(true)
-            fetchActiveWorkers()
-            fetchChartData()
+            fetchActiveWorkers(true)
+            fetchChartData(true)
             fetchFleetAlerts()
             fetchSesizariNecesar()
             fetchComplaints()
-        }, 15000)
+        }, 45000)
 
         return () => clearInterval(refreshTimer.current)
     }, [globalSiteFilter])
@@ -113,8 +114,8 @@ export default function AdminOverview() {
         finally { setStatsLoading(false) }
     }
 
-    const fetchChartData = async () => {
-        setChartLoading(true)
+    const fetchChartData = async (isBackground = false) => {
+        if (!isBackground) setChartLoading(true)
         try {
             const url = globalSiteFilter ? `/admin/dashboard-stats?site_id=${globalSiteFilter}` : '/admin/dashboard-stats'
             const res = await api.get(url)
@@ -148,12 +149,11 @@ export default function AdminOverview() {
         } catch (e) { console.error('[COMPLAINTS]', e) }
     }
 
-    const fetchActiveWorkers = async () => {
+    const fetchActiveWorkers = async (isBackground = false) => {
         try {
-            setWorkersLoading(true)
+            if (!isBackground) setWorkersLoading(true)
             const url = globalSiteFilter ? `/admin/timesheets/active-workers?site_id=${globalSiteFilter}` : '/admin/timesheets/active-workers'
             const res = await api.get(url)
-            console.log("FETCHED WORKERS:", res.data)
             setActiveWorkers(res.data.active_workers || [])
             setMissingWorkers(res.data.missing_workers || [])
             setLastRefresh(new Date())
@@ -227,58 +227,70 @@ export default function AdminOverview() {
         return checkin.getHours() > 8 || (checkin.getHours() === 8 && checkin.getMinutes() > 30)
     })
 
+    const tooltipStyle = {
+        borderRadius: '12px',
+        border: isDark ? '1px solid #36363A' : '1px solid #E5E5EA',
+        boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+        backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
+        color: isDark ? '#F5F5F7' : '#1D1D1F',
+    }
+    const gridStroke = isDark ? '#2E2E32' : '#EBEBED'
+    const axisTickColor = isDark ? '#9E9EA4' : '#636366'
 
     return (
-        <div className="p-6 lg:p-8 bg-slate-50 dark:bg-slate-950 min-h-screen">
+        <div className="p-4 sm:p-6 lg:p-7 max-w-[1600px] mx-auto min-h-full">
             {/* Subtle loading bar at very top */}
             {(statsLoading || workersLoading) && (
-                <div className="fixed top-0 left-0 right-0 z-[999] h-1 bg-blue-100 overflow-hidden">
-                    <div className="h-full bg-blue-500 animate-[shimmer_1.5s_ease-in-out_infinite]" style={{ width: '40%', animation: 'moveRight 1.5s linear infinite', background: 'linear-gradient(90deg, #3b82f6, #6366f1)' }} />
+                <div className="fixed top-0 left-0 right-0 z-[999] h-1 overflow-hidden" style={{ backgroundColor: 'var(--tenant-accent-soft)' }}>
+                    <div className="h-full" style={{ width: '40%', animation: 'moveRight 1.5s linear infinite', background: 'var(--tenant-accent-gradient)' }} />
                 </div>
             )}
-            {/* Header */}
-            <div className="flex items-center justify-between mb-6">
+
+            {/* Page Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                         {t('dashboard.title')}
                     </h1>
-                    <p className="text-sm text-slate-500">
-                        {new Date().toLocaleDateString('ro-RO', { timeZone: 'Europe/Berlin',  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                        {new Date().toLocaleDateString('ro-RO', { timeZone: 'Europe/Berlin', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                         <span className="ml-2 text-slate-400">•</span>
-                        <span className="ml-2 font-mono text-xs font-semibold text-blue-600 dark:text-blue-400">
-                            {new Date(nowRef.current).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin' })} <span className="text-slate-500 font-medium ml-1">(Ora Germaniei)</span>
+                        <span className="ml-2 tabular-nums text-xs font-semibold tenant-text">
+                            {new Date(nowRef.current).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin' })} <span className="text-slate-500 dark:text-slate-400 font-medium ml-1">(Ora Germaniei)</span>
                         </span>
                     </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5 ml-auto">
                     {lastRefresh && (
-                        <span className="text-xs text-slate-400">
-                            {t('admin.updated_at')}: {lastRefresh.toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                        <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums hidden sm:inline">
+                            {t('admin.updated_at')}: {lastRefresh.toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </span>
                     )}
                     <button
-                        onClick={() => { fetchStats(true); fetchChartData(); fetchActiveWorkers() }}
-                        className="p-2 hover:bg-white rounded-full transition-colors border border-slate-200 bg-white shadow-sm"
+                        type="button"
+                        aria-label="Reîmprospătează datele"
+                        onClick={() => { fetchStats(true); fetchChartData(true); fetchActiveWorkers(true) }}
+                        className="min-w-[36px] min-h-[36px] p-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.08] rounded-full transition-colors border border-black/[0.08] dark:border-white/[0.12] bg-white dark:bg-[#1c1c1e] shadow-sm"
                     >
-                        <RefreshCw className="w-4 h-4 text-slate-600" />
+                        <RefreshCw className="w-4 h-4 text-slate-600 dark:text-slate-300" aria-hidden="true" />
                     </button>
                 </div>
             </div>
 
-            {/* KPI Row */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+            {/* KPI Row (Apple HIG Summary Tiles) */}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5 mb-6">
                 {statsLoading ? (
                     Array.from({ length: 6 }).map((_, i) => (
-                        <div key={i} className="h-24 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                        <div key={i} className="h-[104px] rounded-[20px] bg-black/[0.05] dark:bg-white/[0.06] animate-pulse" />
                     ))
                 ) : (
                     <>
-                        <KPICard label={t('dashboard.employees')} value={stats.total_users} icon={Users} gradient="from-[#0f172a] to-[#1e3a5f]" onClick={() => navigate('/admin/users')} />
-                        <KPICard label={t('dashboard.sites')} value={stats.total_sites} icon={Building2} gradient="from-[#1e3a5f] to-[#1e40af]" onClick={() => navigate('/admin/sites')} />
-                        <KPICard label={t('dashboard.working_now')} value={activeCount} icon={Timer} gradient="from-[#0f172a] to-[#164e63]" pulse={activeCount > 0} onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
-                        <KPICard label={t('dashboard.on_break')} value={breakCount} icon={Coffee} gradient="from-[#1e3a5f] to-[#7c3aed]" onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
-                        <KPICard label={t('dashboard.hours_today')} value={formatTime(totalHoursToday)} icon={Clock} gradient="from-[#0f172a] to-[#1e40af]" isText pulse onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
-                        <KPICard label={t('dashboard.hours_week')} value={formatTime(stats.total_hours_week)} icon={TrendingUp} gradient="from-[#1e3a5f] to-[#0f172a]" isText onClick={() => navigate('/admin/reports')} />
+                        <KPICard label={t('dashboard.employees')} value={stats.total_users} icon={Users} tone="blue" onClick={() => navigate('/admin/users')} />
+                        <KPICard label={t('dashboard.sites')} value={stats.total_sites} icon={Building2} tone="indigo" onClick={() => navigate('/admin/sites')} />
+                        <KPICard label={t('dashboard.working_now')} value={activeCount} icon={Timer} tone="emerald" pulse={activeCount > 0} onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
+                        <KPICard label={t('dashboard.on_break')} value={breakCount} icon={Coffee} tone="orange" onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
+                        <KPICard label={t('dashboard.hours_today')} value={formatTime(totalHoursToday)} icon={Clock} tone="sky" isText pulse onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
+                        <KPICard label={t('dashboard.hours_week')} value={formatTime(stats.total_hours_week)} icon={TrendingUp} tone="violet" isText onClick={() => navigate('/admin/reports')} />
                     </>
                 )}
             </div>
@@ -288,18 +300,18 @@ export default function AdminOverview() {
                 <SiteMap selectedSiteId={globalSiteFilter} workers={activeWorkers} onSiteSelect={setGlobalSiteFilter} onWorkerSelect={openWorkerDetail} />
             </div>
 
-            {/* Row 2: Weekly Comparison + Site Live Map */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6 items-start">
+            {/* Row 2: Weekly Comparison + Live Sites */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6 items-start">
                 {/* Weekly Hours Chart — takes 2 cols */}
-                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg p-5">
+                <div className="lg:col-span-2 ui-card p-5">
                     <div className="flex items-center justify-between mb-4">
                         <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                            <BarChart3 className="w-4 h-4 text-blue-500" />
+                            <BarChart3 className="w-4 h-4 tenant-text" aria-hidden="true" />
                             {t('dashboard.weekly_chart')}
                         </h3>
                         <div className="flex items-center gap-2">
-                            <span className={`text-xs font-semibold flex items-center gap-1 ${weekChange >= 0 ? 'text-green-600' : 'text-red-500'}`}>
-                                {weekChange >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                            <span className={`text-xs font-semibold flex items-center gap-1 tabular-nums ${weekChange >= 0 ? 'text-green-600 dark:text-emerald-400' : 'text-red-500'}`}>
+                                {weekChange >= 0 ? <ArrowUpRight className="w-3 h-3" aria-hidden="true" /> : <ArrowDownRight className="w-3 h-3" aria-hidden="true" />}
                                 {Math.abs(weekChange).toFixed(0)}% {t('dashboard.vs_last_week')}
                             </span>
                         </div>
@@ -307,28 +319,32 @@ export default function AdminOverview() {
                     <div style={{ width: '100%', height: 250 }}>
                         <ResponsiveContainer>
                             <ComposedChart data={daily} barSize={36}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#334155' : '#f1f5f9'} />
-                                <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                                <YAxis yAxisId="left" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} unit="h" />
-                                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} unit="" hide />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                                <XAxis dataKey="date" tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} />
+                                <YAxis yAxisId="left" tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} unit="h" />
+                                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} unit="" hide />
                                 <Tooltip
-                                    contentStyle={{ borderRadius: '12px', border: isDark ? '1px solid #334155' : '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', backgroundColor: isDark ? '#1e293b' : '#fff', color: isDark ? '#e2e8f0' : '#1e293b' }}
+                                    contentStyle={tooltipStyle}
                                     formatter={(value, name) => [name === 'hours' ? `${value}h` : value, name === 'hours' ? 'Ore' : 'Muncitori']}
                                     labelFormatter={(label) => `Data: ${label} — click pentru detalii`}
                                 />
                                 <defs>
-                                    <linearGradient id="blueGrad" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor="#3b82f6" />
-                                        <stop offset="100%" stopColor="#6366f1" />
+                                    <linearGradient id="tenantBarGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="var(--tenant-accent)" stopOpacity={0.95} />
+                                        <stop offset="100%" stopColor="var(--tenant-accent)" stopOpacity={0.62} />
                                     </linearGradient>
                                 </defs>
-                                <Bar yAxisId="left" dataKey="hours" fill="url(#blueGrad)" radius={[6, 6, 0, 0]} cursor="pointer"
+                                <Bar
+                                    yAxisId="left"
+                                    dataKey="hours"
+                                    fill="url(#tenantBarGrad)"
+                                    radius={[6, 6, 0, 0]}
+                                    cursor="pointer"
                                     onClick={(data) => {
                                         if (!data?.date) return
-                                        // Convert dd/mm to yyyy-mm-dd for current year
                                         const [dd, mm] = data.date.split('/')
                                         const year = new Date().getFullYear()
-                                        const isoDate = `${year}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`
+                                        const isoDate = `${year}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
                                         navigate(`/admin/reports?date=${isoDate}`)
                                     }}
                                 />
@@ -338,7 +354,7 @@ export default function AdminOverview() {
                     </div>
                     <div className="flex items-center gap-6 mt-2 px-2">
                         <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                            <div className="w-3 h-3 rounded bg-gradient-to-br from-blue-500 to-indigo-600" /> {t('dashboard.hours_worked')}
+                            <div className="w-3 h-3 rounded" style={{ background: 'var(--tenant-accent-gradient)' }} /> {t('dashboard.hours_worked')}
                         </div>
                         <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <div className="w-3 h-0.5 bg-amber-500 rounded" style={{ width: 16 }} /> {t('dashboard.workers')}
@@ -346,47 +362,46 @@ export default function AdminOverview() {
                     </div>
                 </div>
 
-                {/* Live Site Map — same height as chart card */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg p-5 flex flex-col" style={{height: '360px'}}>
+                {/* Live Site List — same height as chart card */}
+                <div className="ui-card p-5 flex flex-col" style={{ height: '360px' }}>
                     <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0">
-                        <MapPin className="w-4 h-4 text-emerald-500" />
+                        <MapPin className="w-4 h-4 text-emerald-500" aria-hidden="true" />
                         {t('dashboard.live_sites')}
                     </h3>
                     {siteList.length === 0 ? (
                         <div className="flex items-center justify-center flex-1 text-slate-400 text-sm">
                             <div className="text-center">
-                                <Building2 className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                                <Building2 className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" aria-hidden="true" />
                                 <p>{t('dashboard.no_workers_today')}</p>
                             </div>
                         </div>
                     ) : (
                         <div className="space-y-3 overflow-y-auto flex-1 pr-0.5">
                             {siteList.sort((a, b) => b.total - a.total).map(site => (
-                                <div key={site.name} className="bg-slate-50 dark:bg-slate-800 rounded-xl p-3 border border-slate-100 dark:border-slate-700 hover:bg-slate-100 transition-colors">
+                                <div key={site.name} className="ui-inset-card p-3 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors">
                                     <div className="flex items-center justify-between mb-2">
-                                        <span className="text-sm font-semibold text-slate-800 truncate flex-1">{site.name}</span>
-                                        <span className="text-xs font-bold text-slate-600 bg-white px-2 py-0.5 rounded-full border">{site.total}</span>
+                                        <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate flex-1">{site.name}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#1c1c1e] px-2 py-0.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] tabular-nums">{site.total}</span>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         {site.active > 0 && (
-                                            <span className="flex items-center gap-1 text-[11px] font-semibold text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
+                                            <span className="flex items-center gap-1 text-[11px] font-semibold text-green-700 dark:text-emerald-300 bg-green-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full tabular-nums">
                                                 <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
                                                 {site.active} activ{site.active > 1 ? 'i' : ''}
                                             </span>
                                         )}
                                         {site.onBreak > 0 && (
-                                            <span className="flex items-center gap-1 text-[11px] font-semibold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full">
-                                                <Coffee className="w-3 h-3" /> {site.onBreak}
+                                            <span className="flex items-center gap-1 text-[11px] font-semibold text-orange-700 dark:text-orange-300 bg-orange-100 dark:bg-orange-950/60 px-2 py-0.5 rounded-full tabular-nums">
+                                                <Coffee className="w-3 h-3" aria-hidden="true" /> {site.onBreak}
                                             </span>
                                         )}
                                         {site.done > 0 && (
-                                            <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 bg-slate-200 px-2 py-0.5 rounded-full">
-                                                <CheckCircle className="w-3 h-3" /> {site.done}
+                                            <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-300 bg-black/[0.06] dark:bg-white/[0.08] px-2 py-0.5 rounded-full tabular-nums">
+                                                <CheckCircle className="w-3 h-3" aria-hidden="true" /> {site.done}
                                             </span>
                                         )}
                                     </div>
-                                    {/* Progress bar */}
-                                    <div className="mt-2 h-1.5 bg-slate-200 rounded-full overflow-hidden flex">
+                                    <div className="mt-2 h-1.5 bg-black/[0.07] dark:bg-white/[0.08] rounded-full overflow-hidden flex">
                                         {site.active > 0 && <div className="bg-green-500 h-full transition-all" style={{ width: `${(site.active / site.total) * 100}%` }} />}
                                         {site.onBreak > 0 && <div className="bg-orange-400 h-full transition-all" style={{ width: `${(site.onBreak / site.total) * 100}%` }} />}
                                         {site.done > 0 && <div className="bg-slate-400 h-full transition-all" style={{ width: `${(site.done / site.total) * 100}%` }} />}
@@ -398,22 +413,22 @@ export default function AdminOverview() {
                 </div>
             </div>
 
-            {/* Row 3: Hourly Chart + Top Performers + Late Arrivals/Production + Missing */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
+            {/* Row 3: Hourly Chart + Top Performers + Alerts/Production + Missing */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
                 {/* Hourly Activity */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg p-5 flex flex-col">
+                <div className="ui-card p-5 flex flex-col">
                     <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0">
-                        <Activity className="w-4 h-4 text-green-500" />
+                        <Activity className="w-4 h-4 text-green-500" aria-hidden="true" />
                         {t('dashboard.hourly_activity')}
                     </h3>
                     <div className="flex-1 min-h-[180px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={chartData.hourly || []}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#334155' : '#f1f5f9'} />
-                                <XAxis dataKey="hour" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                                <YAxis tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                                <XAxis dataKey="hour" tick={{ fontSize: 10, fill: axisTickColor }} axisLine={false} tickLine={false} />
+                                <YAxis tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} allowDecimals={false} />
                                 <Tooltip
-                                    contentStyle={{ borderRadius: '12px', border: isDark ? '1px solid #334155' : '1px solid #e2e8f0', backgroundColor: isDark ? '#1e293b' : '#fff', color: isDark ? '#e2e8f0' : '#1e293b' }}
+                                    contentStyle={tooltipStyle}
                                     formatter={(value) => [value, t('dashboard.workers')]}
                                 />
                                 <defs>
@@ -429,10 +444,10 @@ export default function AdminOverview() {
                 </div>
 
                 {/* Top Performers & Late Arrivals */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg p-5 flex flex-col max-h-[500px] overflow-y-auto custom-scrollbar">
+                <div className="ui-card p-5 flex flex-col max-h-[500px] overflow-y-auto custom-scrollbar">
                     <div className="flex-1">
                         <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0">
-                            <Trophy className="w-4 h-4 text-amber-500" />
+                            <Trophy className="w-4 h-4 text-amber-500" aria-hidden="true" />
                             {t('dashboard.top_performers_today')}
                         </h3>
                         {topPerformers.length === 0 ? (
@@ -442,22 +457,21 @@ export default function AdminOverview() {
                         ) : (
                             <div className="space-y-2">
                                 {topPerformers.map((w, idx) => (
-                                    <div key={w.worker_id} className="flex items-center gap-3 p-2 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                                        <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
-                                            idx === 0 ? 'bg-amber-100 text-amber-700' :
-                                            idx === 1 ? 'bg-slate-200 text-slate-600' :
-                                            idx === 2 ? 'bg-orange-100 text-orange-600' :
-                                            'bg-slate-100 text-slate-500'
-                                        }`}>
+                                    <div key={w.worker_id} className="flex items-center gap-2.5 p-2 rounded-2xl hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors">
+                                        <div className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold tabular-nums ${idx === 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-200' :
+                                            idx === 1 ? 'bg-slate-200 text-slate-700 dark:bg-white/15 dark:text-slate-200' :
+                                                idx === 2 ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-200' :
+                                                    'bg-black/[0.05] text-slate-500 dark:bg-white/[0.08] dark:text-slate-300'
+                                            }`}>
                                             {`#${idx + 1}`}
                                         </div>
                                         <AvatarImg path={w.avatar_path} name={w.worker_name} size="w-8 h-8" />
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{w.worker_name}</p>
-                                            <p className="text-[11px] text-slate-500 dark:text-slate-400">{w.site_name}</p>
+                                            <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 truncate">{w.worker_name}</p>
+                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{w.site_name}</p>
                                         </div>
-                                        <div className="text-right">
-                                            <span className="text-sm font-bold text-blue-600">{formatTime(w.live_hours)}</span>
+                                        <div className="text-right shrink-0 whitespace-nowrap">
+                                            <span className="text-[13px] font-bold tenant-text tabular-nums">{formatTime(w.live_hours)}</span>
                                             {w.status !== 'terminat' && !w.gps_lost && w.status !== 'gps_pierdut' && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />}
                                         </div>
                                     </div>
@@ -465,73 +479,72 @@ export default function AdminOverview() {
                             </div>
                         )}
                     </div>
-                    
-                    {lateArrivals.length > 0 && <div className="border-t border-slate-100 dark:border-slate-700 my-4" />}
+
+                    {lateArrivals.length > 0 && <div className="border-t border-[var(--ui-separator)] my-4" />}
 
                     {/* Late Arrivals */}
                     {lateArrivals.length > 0 && (
                         <div>
-                            <h3 className="text-sm font-bold text-amber-700 mb-3 flex items-center gap-2">
-                                <AlertTriangle className="w-4 h-4" />
+                            <h3 className="text-sm font-bold text-amber-700 dark:text-amber-400 mb-3 flex items-center gap-2">
+                                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
                                 {t('dashboard.late_arrivals')} ({lateArrivals.length})
                             </h3>
                             <div className="space-y-2">
                                 {lateArrivals.slice(0, 4).map(w => (
-                                    <div key={w.worker_id} className="flex items-center gap-2 text-sm p-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 rounded-full">
+                                    <div key={w.worker_id} className="flex items-center gap-2.5 text-sm p-2.5 bg-amber-50/90 dark:bg-amber-900/20 border border-amber-200/70 dark:border-amber-800/40 rounded-2xl">
                                         <AvatarImg path={w.avatar_path} name={w.worker_name} size="w-6 h-6" textSize="text-[10px]" />
-                                        <span className="font-medium text-slate-700 dark:text-slate-300 truncate flex-1">{w.worker_name}</span>
-                                        <span className="text-[11px] font-bold text-amber-700 bg-white dark:bg-amber-950 px-2 py-0.5 rounded-full shadow-sm">
-                                            {new Date(w.check_in_time).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' })}
+                                        <span className="font-medium text-slate-800 dark:text-slate-200 truncate flex-1">{w.worker_name}</span>
+                                        <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200 bg-white dark:bg-amber-950 px-2.5 py-0.5 rounded-lg shadow-sm tabular-nums">
+                                            {new Date(w.check_in_time).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' })}
                                         </span>
                                     </div>
                                 ))}
                             </div>
                         </div>
                     )}
-
                 </div>
 
-                {/* Alerts + Production — single card, two sections */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg p-5 flex flex-col gap-5 max-h-[500px] overflow-y-auto custom-scrollbar">
-                    
-                    {/* Fleet Expiry Alerts */}
+                {/* Alerts + Production */}
+                <div className="ui-card p-5 flex flex-col gap-5 max-h-[500px] overflow-y-auto custom-scrollbar">
                     {fleetAlerts.length > 0 && (
                         <div>
                             <h3 className="text-sm font-bold text-red-600 dark:text-red-400 mb-3 flex items-center gap-2">
-                                <AlertTriangle className="w-4 h-4" />
+                                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
                                 Alerte Flotă (Documente)
                             </h3>
-                            <div className="space-y-2">
-                                {fleetAlerts.map((a, i) => (
-                                    <div key={i} className={`flex flex-col gap-1 text-sm bg-${a.status === 'expired' ? 'red' : 'orange'}-50 dark:bg-slate-800 p-2.5 rounded-full border border-${a.status === 'expired' ? 'red' : 'orange'}-200 dark:border-slate-700`}>
-                                        <div className="flex justify-between items-start">
-                                            <span className="font-bold text-slate-800 dark:text-white truncate" title={a.document_name}>{a.document_name}</span>
-                                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${a.status === 'expired' ? 'bg-red-200 text-red-700' : 'bg-orange-200 text-orange-700'}`}>
-                                                {a.status === 'expired' ? 'Expirat' : `Expiră în ${a.days_left} zile`}
-                                            </span>
+                            <div className="space-y-2.5">
+                                {fleetAlerts.map((a, i) => {
+                                    const isExpired = a.status === 'expired'
+                                    return (
+                                        <div key={i} className={`flex flex-col gap-1.5 text-sm p-3.5 rounded-2xl border transition-colors ${isExpired ? 'bg-red-50/90 dark:bg-red-950/30 border-red-200/80 dark:border-red-800/40' : 'bg-orange-50/90 dark:bg-orange-950/30 border-orange-200/80 dark:border-orange-800/40'}`}>
+                                            <div className="flex flex-wrap justify-between items-center gap-1.5 min-w-0">
+                                                <span className="font-bold text-slate-900 dark:text-white break-words min-w-0" title={a.document_name}>{a.document_name}</span>
+                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg uppercase shrink-0 tabular-nums ${isExpired ? 'bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-200' : 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-200'}`}>
+                                                    {isExpired ? 'Expirat' : `Expiră în ${a.days_left} zile`}
+                                                </span>
+                                            </div>
+                                            <div className="text-xs text-slate-600 dark:text-slate-300 font-medium truncate">
+                                                {a.vehicle_name} ({a.registration})
+                                            </div>
                                         </div>
-                                        <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-                                            {a.vehicle_name} ({a.registration})
-                                        </div>
-                                    </div>
-                                ))}
+                                    )
+                                })}
                             </div>
-                            {(chartData.activities || []).length > 0 && <div className="border-t border-slate-100 dark:border-slate-700 mt-4" />}
+                            {(chartData.activities || []).length > 0 && <div className="border-t border-[var(--ui-separator)] mt-4" />}
                         </div>
                     )}
 
-                    {/* Today's Activities Summary */}
                     {(chartData.activities || []).length > 0 ? (
                         <div className="flex-1">
                             <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
-                                <Zap className="w-4 h-4 text-violet-500" />
+                                <Zap className="w-4 h-4 text-violet-500" aria-hidden="true" />
                                 {t('dashboard.production_today')}
                             </h3>
                             <div className="space-y-2 overflow-y-auto">
                                 {(chartData.activities || []).slice(0, 8).map((act, i) => (
-                                    <div key={i} className="flex items-center justify-between bg-slate-50 dark:bg-slate-800 rounded-full px-3 py-2 border border-slate-100 dark:border-slate-700">
-                                        <span className="text-sm text-slate-700 dark:text-slate-300">{act.name}</span>
-                                        <span className="text-sm font-bold text-violet-600">
+                                    <div key={i} className="ui-inset-card flex items-center justify-between px-3.5 py-2.5">
+                                        <span className="text-sm text-slate-700 dark:text-slate-300 truncate mr-2">{act.name}</span>
+                                        <span className="text-sm font-bold text-violet-600 dark:text-violet-400 tabular-nums shrink-0">
                                             {act.quantity} <span className="text-xs text-slate-400 font-normal">{act.unit_type}</span>
                                         </span>
                                     </div>
@@ -541,7 +554,7 @@ export default function AdminOverview() {
                     ) : fleetAlerts.length === 0 && (
                         <div className="flex items-center justify-center flex-1 text-center">
                             <div>
-                                <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+                                <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" aria-hidden="true" />
                                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t('dashboard.all_ok')}</p>
                                 <p className="text-xs text-slate-400 mt-1">{t('dashboard.no_alerts')}</p>
                             </div>
@@ -550,16 +563,16 @@ export default function AdminOverview() {
                 </div>
 
                 {/* Missing Workers Dedicated Card */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg p-5 flex flex-col max-h-[500px] overflow-y-auto custom-scrollbar">
+                <div className="ui-card p-5 flex flex-col max-h-[500px] overflow-y-auto custom-scrollbar">
                     <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0">
-                        <AlertTriangle className="w-4 h-4 text-red-500" />
+                        <AlertTriangle className="w-4 h-4 text-red-500" aria-hidden="true" />
                         Nepontați Azi ({missingWorkers.length})
                     </h3>
-                    
+
                     {missingWorkers.length === 0 ? (
                         <div className="flex items-center justify-center flex-1 text-center">
                             <div>
-                                <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+                                <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" aria-hidden="true" />
                                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Toți sunt prezenți</p>
                             </div>
                         </div>
@@ -571,7 +584,7 @@ export default function AdminOverview() {
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{w.worker_name}</p>
                                     </div>
-                                    <span className="text-[10px] font-bold text-red-600 bg-white dark:bg-red-950 px-2 py-0.5 rounded-full shadow-sm border border-red-200 dark:border-red-800 shrink-0">
+                                    <span className="text-[10px] font-bold text-red-600 dark:text-red-300 bg-white dark:bg-red-950 px-2 py-0.5 rounded-full shadow-sm border border-red-200 dark:border-red-800 shrink-0">
                                         ABSENT
                                     </span>
                                 </div>
@@ -583,9 +596,9 @@ export default function AdminOverview() {
 
             {/* Site Distribution Pie + Workers per Day */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg p-5">
+                <div className="ui-card p-5">
                     <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-orange-500" />
+                        <MapPin className="w-4 h-4 text-orange-500" aria-hidden="true" />
                         {t('dashboard.site_distribution')}
                     </h3>
                     {(chartData.sites || []).length > 0 ? (
@@ -606,7 +619,7 @@ export default function AdminOverview() {
                                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                         ))}
                                     </Pie>
-                                    <Tooltip />
+                                    <Tooltip contentStyle={tooltipStyle} />
                                     <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '12px' }} />
                                 </PieChart>
                             </ResponsiveContainer>
@@ -614,26 +627,26 @@ export default function AdminOverview() {
                     ) : (
                         <div className="flex items-center justify-center h-48 text-slate-400 text-sm">
                             <div className="text-center">
-                                <Building2 className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                                <Building2 className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" aria-hidden="true" />
                                 <p>{t('dashboard.no_workers_today')}</p>
                             </div>
                         </div>
                     )}
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg p-5">
+                <div className="ui-card p-5">
                     <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2">
-                        <Users className="w-4 h-4 text-violet-500" />
+                        <Users className="w-4 h-4 text-violet-500" aria-hidden="true" />
                         {t('dashboard.workers_per_day')}
                     </h3>
                     <div style={{ width: '100%', height: 220 }}>
                         <ResponsiveContainer>
                             <BarChart data={daily} barSize={28}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#334155' : '#f1f5f9'} />
-                                <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                                <YAxis tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                                <XAxis dataKey="date" tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} />
+                                <YAxis tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} allowDecimals={false} />
                                 <Tooltip
-                                    contentStyle={{ borderRadius: '12px', border: isDark ? '1px solid #334155' : '1px solid #e2e8f0', backgroundColor: isDark ? '#1e293b' : '#fff', color: isDark ? '#e2e8f0' : '#1e293b' }}
+                                    contentStyle={tooltipStyle}
                                     formatter={(value) => [value, t('dashboard.workers')]}
                                 />
                                 <defs>
@@ -649,41 +662,40 @@ export default function AdminOverview() {
                 </div>
             </div>
 
-            {/* ── Sesizări + Necesar ──────────────────────────────────── */}
+            {/* Sesizări + Necesar */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-                
                 {/* Reclamații / Sesizări Reale */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden">
-                    <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-700">
+                <div className="ui-card overflow-hidden">
+                    <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--ui-separator)]">
                         <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                            <AlertTriangle className="w-4 h-4 text-red-500" />
+                            <AlertTriangle className="w-4 h-4 text-red-500" aria-hidden="true" />
                             Sesizări Muncitori
                             {complaints.length > 0 && (
-                                <span className="ml-1 bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+                                <span className="ml-1 bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse tabular-nums">
                                     {complaints.length}
                                 </span>
                             )}
                         </h3>
-                        <button onClick={() => navigate('/admin/complaints')} className="text-xs text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
-                            <ChevronRight className="w-3 h-3" /> Toate
+                        <button type="button" onClick={() => navigate('/admin/complaints')} className="text-xs tenant-text hover:underline font-medium flex items-center gap-1">
+                            <ChevronRight className="w-3 h-3" aria-hidden="true" /> Toate
                         </button>
                     </div>
                     {complaints.length === 0 ? (
                         <div className="px-5 py-8 text-center">
-                            <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+                            <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" aria-hidden="true" />
                             <p className="text-sm text-slate-500 font-medium">Nicio sesizare deschisă</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-slate-50 dark:divide-slate-800">
+                        <div className="divide-y divide-[var(--ui-separator)]">
                             {complaints.slice(0, 5).map(c => (
-                                <div key={c.id} onClick={() => navigate('/admin/complaints')} className="px-5 py-3 hover:bg-red-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
+                                <div key={c.id} onClick={() => navigate('/admin/complaints')} className="px-5 py-3 hover:bg-red-50 dark:hover:bg-white/[0.04] cursor-pointer transition-colors">
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="flex-1 min-w-0">
                                             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{c.user_name || 'Muncitor'}</p>
-                                            <p className="text-xs text-slate-500 truncate mt-0.5">{c.title || c.content?.substring(0, 50)}</p>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{c.title || c.content?.substring(0, 50)}</p>
                                         </div>
                                         <div className="text-right shrink-0">
-                                            <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-0.5 rounded-full">NOU</span>
+                                            <span className="text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-200 px-2 py-0.5 rounded-full">NOU</span>
                                         </div>
                                     </div>
                                 </div>
@@ -693,37 +705,37 @@ export default function AdminOverview() {
                 </div>
 
                 {/* Cereri Magazie — cereri noi neaprobate */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden">
-                    <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-700">
+                <div className="ui-card overflow-hidden">
+                    <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--ui-separator)]">
                         <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                            <Package className="w-4 h-4 text-amber-500" />
+                            <Package className="w-4 h-4 text-amber-500" aria-hidden="true" />
                             Cereri Magazie (Noi)
                             {sesizari.length > 0 && (
-                                <span className="ml-1 bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+                                <span className="ml-1 bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse tabular-nums">
                                     {sesizari.length}
                                 </span>
                             )}
                         </h3>
-                        <button onClick={() => navigate('/admin/material-requests')} className="text-xs text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
-                            <ChevronRight className="w-3 h-3" /> Toate
+                        <button type="button" onClick={() => navigate('/admin/material-requests')} className="text-xs tenant-text hover:underline font-medium flex items-center gap-1">
+                            <ChevronRight className="w-3 h-3" aria-hidden="true" /> Toate
                         </button>
                     </div>
                     {sesizari.length === 0 ? (
                         <div className="px-5 py-8 text-center">
-                            <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+                            <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" aria-hidden="true" />
                             <p className="text-sm text-slate-500 font-medium">Nicio sesizare nouă</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-slate-50 dark:divide-slate-800">
+                        <div className="divide-y divide-[var(--ui-separator)]">
                             {sesizari.slice(0, 5).map(req => (
-                                <div key={req.id} onClick={() => navigate('/admin/material-requests')} className="px-5 py-3 hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
+                                <div key={req.id} onClick={() => navigate('/admin/material-requests')} className="px-5 py-3 hover:bg-amber-50 dark:hover:bg-white/[0.04] cursor-pointer transition-colors">
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="flex-1 min-w-0">
                                             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{req.user_name || 'Muncitor'}</p>
-                                            <p className="text-xs text-slate-500 truncate mt-0.5">{req.items_text?.split('\n')[0]?.substring(0, 50)}</p>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{req.items_text?.split('\n')[0]?.substring(0, 50)}</p>
                                         </div>
                                         <div className="text-right shrink-0">
-                                            <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">NOU</span>
+                                            <span className="text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-200 px-2 py-0.5 rounded-full">NOU</span>
                                             <p className="text-[10px] text-slate-400 mt-1">{req.site_name || '—'}</p>
                                         </div>
                                     </div>
@@ -733,42 +745,41 @@ export default function AdminOverview() {
                     )}
                 </div>
 
-                {/* Necesar + Livrat — aprobat nelivrat + istoric */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden flex flex-col">
-                    {/* Secțiunea: De Livrat */}
-                    <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-700">
+                {/* Necesar + Livrat */}
+                <div className="ui-card overflow-hidden flex flex-col">
+                    <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--ui-separator)]">
                         <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                            <Package className="w-4 h-4 text-blue-500" />
+                            <Package className="w-4 h-4 tenant-text" aria-hidden="true" />
                             Necesar de Livrat
                             {necesar.length > 0 && (
-                                <span className="ml-1 bg-blue-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                                <span className="ml-1 tenant-badge text-[10px] font-black px-2 py-0.5 rounded-full tabular-nums">
                                     {necesar.length}
                                 </span>
                             )}
                         </h3>
-                        <button onClick={() => navigate('/admin/material-requests')} className="text-xs text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
-                            <ChevronRight className="w-3 h-3" /> Toate
+                        <button type="button" onClick={() => navigate('/admin/material-requests')} className="text-xs tenant-text hover:underline font-medium flex items-center gap-1">
+                            <ChevronRight className="w-3 h-3" aria-hidden="true" /> Toate
                         </button>
                     </div>
                     {necesar.length === 0 ? (
                         <div className="px-5 py-5 text-center">
-                            <CheckCircle className="w-7 h-7 text-emerald-400 mx-auto mb-1" />
+                            <CheckCircle className="w-7 h-7 text-emerald-400 mx-auto mb-1" aria-hidden="true" />
                             <p className="text-sm text-slate-500 font-medium">Totul a fost livrat</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-slate-50 dark:divide-slate-800">
+                        <div className="divide-y divide-[var(--ui-separator)]">
                             {necesar.slice(0, 4).map(req => (
-                                <div key={req.id} onClick={() => navigate('/admin/material-requests')} className="px-5 py-3 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
+                                <div key={req.id} onClick={() => navigate('/admin/material-requests')} className="px-5 py-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer transition-colors">
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="flex items-center gap-3 min-w-0 flex-1">
                                             <AvatarImg path={req.avatar_path} name={req.user_name} size="w-7 h-7" textSize="text-[10px]" />
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{req.user_name || 'Muncitor'}</p>
-                                                <p className="text-xs text-slate-500 truncate mt-0.5">{req.items_text?.split('\n')[0]?.substring(0, 50)}</p>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{req.items_text?.split('\n')[0]?.substring(0, 50)}</p>
                                             </div>
                                         </div>
                                         <div className="text-right shrink-0">
-                                            <span className="text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">APROBAT</span>
+                                            <span className="text-[10px] font-bold tenant-badge px-2 py-0.5 rounded-full">APROBAT</span>
                                             <p className="text-[10px] text-slate-400 mt-1">{req.site_name || '—'}</p>
                                         </div>
                                     </div>
@@ -777,14 +788,14 @@ export default function AdminOverview() {
                         </div>
                     )}
 
-                    {/* Divider + Secțiunea: Livrat Recent */}
-                    <div className="border-t-4 border-slate-100 dark:border-slate-700/80 mt-auto">
-                        <div className="px-5 py-2 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
+                    {/* Livrat Recent */}
+                    <div className="border-t-2 border-[var(--ui-separator)] mt-auto">
+                        <div className="px-5 py-2 bg-black/[0.025] dark:bg-white/[0.04] flex items-center justify-between">
                             <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                                <CheckCircle className="w-3 h-3 text-emerald-500" />
+                                <CheckCircle className="w-3 h-3 text-emerald-500" aria-hidden="true" />
                                 Livrat Recent
                                 {livrat.length > 0 && (
-                                    <span className="bg-emerald-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">{livrat.length}</span>
+                                    <span className="bg-emerald-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full tabular-nums">{livrat.length}</span>
                                 )}
                             </p>
                         </div>
@@ -793,28 +804,25 @@ export default function AdminOverview() {
                                 <p className="text-xs text-slate-400">Nicio livrare înregistrată</p>
                             </div>
                         ) : (
-                            <div className="divide-y divide-slate-50 dark:divide-slate-800 max-h-52 overflow-y-auto">
+                            <div className="divide-y divide-[var(--ui-separator)] max-h-52 overflow-y-auto">
                                 {livrat.map(req => (
-                                    <div key={req.id} onClick={() => navigate('/admin/material-requests')} className="px-5 py-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
-                                        {/* Cui + data */}
+                                    <div key={req.id} onClick={() => navigate('/admin/material-requests')} className="px-5 py-3 hover:bg-emerald-50 dark:hover:bg-white/[0.04] cursor-pointer transition-colors">
                                         <div className="flex items-center justify-between mb-1 gap-2">
                                             <div className="flex items-center gap-2 min-w-0">
                                                 <AvatarImg path={req.avatar_path} name={req.user_name} size="w-6 h-6" textSize="text-[9px]" />
                                                 <span className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{req.user_name || 'Muncitor'}</span>
                                             </div>
-                                            <span className="text-[10px] text-slate-400 shrink-0">
+                                            <span className="text-[10px] text-slate-400 shrink-0 tabular-nums">
                                                 {req.updated_at ? new Date(req.updated_at).toLocaleDateString('ro-RO', { day: '2-digit', month: '2-digit' }) : ''}
                                             </span>
                                         </div>
-                                        {/* Unde */}
                                         {req.site_name && req.site_name !== 'N/A' && (
                                             <div className="flex items-center gap-1 mb-1 mt-1">
-                                                <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                                                <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 truncate">{req.site_name}</span>
+                                                <MapPin className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
+                                                <span className="text-xs font-semibold tenant-text truncate">{req.site_name}</span>
                                             </div>
                                         )}
-                                        {/* Ce s-a livrat */}
-                                        <p className="text-xs text-slate-500 truncate">{req.items_text?.split('\n')[0]?.substring(0, 60)}</p>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{req.items_text?.split('\n')[0]?.substring(0, 60)}</p>
                                     </div>
                                 ))}
                             </div>
@@ -837,8 +845,8 @@ export default function AdminOverview() {
                             <div className="flex items-center gap-3">
                                 <AvatarImg path={worker.avatar_path} name={worker.worker_name} size="w-10 h-10" />
                                 <div>
-                                    <div className="text-sm font-semibold text-blue-700 hover:text-blue-900 cursor-pointer hover:underline" onClick={(e) => { e.stopPropagation(); openWorkerDetail(worker) }}>{worker.worker_name}</div>
-                                    <div className="text-xs text-slate-500">{worker.employee_code}</div>
+                                    <button type="button" className="text-sm font-semibold tenant-text hover:underline cursor-pointer text-left" onClick={(e) => { e.stopPropagation(); openWorkerDetail(worker) }}>{worker.worker_name}</button>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{worker.employee_code}</div>
                                 </div>
                             </div>
                         )
@@ -848,8 +856,8 @@ export default function AdminOverview() {
                         label: t('dashboard.site'),
                         sortable: true,
                         render: (worker) => (
-                            <div className="flex items-center gap-1.5 text-sm text-slate-700">
-                                <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                            <div className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300">
+                                <Building2 className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
                                 {worker.site_name || '—'}
                             </div>
                         )
@@ -858,7 +866,7 @@ export default function AdminOverview() {
                         key: 'check_in_time',
                         label: t('dashboard.check_in'),
                         sortable: true,
-                        render: (worker) => <span className="text-sm text-slate-600">{worker.check_in_time ? new Date(worker.check_in_time).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+                        render: (worker) => <span className="text-sm text-slate-600 dark:text-slate-300 tabular-nums">{worker.check_in_time ? new Date(worker.check_in_time).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) : '—'}</span>
                     },
                     {
                         key: 'worked_hours',
@@ -867,11 +875,11 @@ export default function AdminOverview() {
                         sortFn: (a, b) => getLiveHours(a) - getLiveHours(b),
                         render: (worker) => (
                             <>
-                                <span className={`text-sm font-bold ${worker.status === 'terminat' ? 'text-slate-600' : 'text-blue-600'}`}>
+                                <span className={`text-sm font-bold tabular-nums ${worker.status === 'terminat' ? 'text-slate-600 dark:text-slate-300' : 'tenant-text'}`}>
                                     {formatTime(getLiveHours(worker))}
                                 </span>
-                                {worker.status !== 'terminat' && !worker.gps_lost && worker.status !== 'gps_pierdut' && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />}
-                                {worker.break_hours > 0 && <span className="text-xs text-orange-500 ml-2">({t('dashboard.break')}: {formatTime(worker.break_hours)})</span>}
+                                {worker.status !== 'terminat' && !wHasLoss(worker) && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />}
+                                {worker.break_hours > 0 && <span className="text-xs text-orange-500 ml-2 tabular-nums">({t('dashboard.break')}: {formatTime(worker.break_hours)})</span>}
                             </>
                         )
                     },
@@ -888,14 +896,15 @@ export default function AdminOverview() {
                         render: (worker) => (
                             worker.activities && worker.activities.length > 0 ? (
                                 <div className="relative group inline-block">
-                                    <button 
+                                    <button
+                                        type="button"
                                         onClick={(e) => {
                                             const rect = e.currentTarget.getBoundingClientRect()
                                             setActivityPopup(activityPopup?.worker_id === worker.worker_id ? null : { ...worker, anchorRect: rect })
                                         }}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-700 cursor-pointer hover:bg-violet-200 transition-colors"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 cursor-pointer hover:bg-violet-200 dark:hover:bg-violet-900/60 transition-colors"
                                     >
-                                        <Activity className="w-3 h-3" />
+                                        <Activity className="w-3 h-3" aria-hidden="true" />
                                         {worker.activities.length} {worker.activities.length === 1 ? 'activitate' : 'activități'}
                                     </button>
                                 </div>
@@ -904,28 +913,32 @@ export default function AdminOverview() {
                     }
                 ]
 
+                function wHasLoss(w) {
+                    return w.gps_lost || w.status === 'gps_pierdut'
+                }
+
                 return (
                     <>
                         {/* Active Workers */}
-                        <div id="live-workers-table" className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg overflow-visible mb-4 scroll-mt-6">
-                            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                        <div id="live-workers-table" className="ui-card overflow-visible mb-4 scroll-mt-24">
+                            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--ui-separator)]">
                                 <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
                                     <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
                                     {t('dashboard.live_workers_title')}
                                 </h3>
                                 <div className="flex items-center gap-3">
-                                    <button onClick={() => navigate('/admin/timesheets')} className="text-xs text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
-                                        <Eye className="w-3 h-3" /> {t('nav.timesheets')}
+                                    <button type="button" onClick={() => navigate('/admin/timesheets')} className="text-xs tenant-text hover:underline font-medium flex items-center gap-1">
+                                        <Eye className="w-3 h-3" aria-hidden="true" /> {t('nav.timesheets')}
                                     </button>
-                                    <button onClick={fetchActiveWorkers} disabled={workersLoading} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors">
-                                        <RefreshCw className={`w-3.5 h-3.5 text-slate-600 ${workersLoading ? 'animate-spin' : ''}`} />
+                                    <button type="button" aria-label="Reîmprospătează muncitorii activi" onClick={fetchActiveWorkers} disabled={workersLoading} className="p-1.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors">
+                                        <RefreshCw className={`w-3.5 h-3.5 text-slate-600 dark:text-slate-300 ${workersLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
                                     </button>
                                 </div>
                             </div>
                             {liveWorkers.length === 0 ? (
                                 <div className="px-5 py-8 text-center text-slate-400">
-                                    <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                                    <p className="font-medium text-slate-500">{t('dashboard.no_active_workers')}</p>
+                                    <Users className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+                                    <p className="font-medium text-slate-500 dark:text-slate-300">{t('dashboard.no_active_workers')}</p>
                                     <p className="text-xs mt-1">{t('dashboard.will_appear_on_checkin')}</p>
                                 </div>
                             ) : (
@@ -944,10 +957,10 @@ export default function AdminOverview() {
 
                         {/* Finished Workers */}
                         {doneWorkers.length > 0 && (
-                            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg overflow-visible mb-6">
-                                <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                                    <h3 className="text-sm font-bold text-slate-500 flex items-center gap-2">
-                                        <CheckCircle className="w-4 h-4 text-slate-400" /> {t('dashboard.finished_today')}
+                            <div className="ui-card overflow-visible mb-6">
+                                <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--ui-separator)] bg-black/[0.025] dark:bg-white/[0.04]">
+                                    <h3 className="text-sm font-bold text-slate-500 dark:text-slate-300 flex items-center gap-2">
+                                        <CheckCircle className="w-4 h-4 text-slate-400" aria-hidden="true" /> {t('dashboard.finished_today')}
                                     </h3>
                                 </div>
                                 <div className="p-4">
@@ -974,70 +987,72 @@ export default function AdminOverview() {
                 <QuickAction icon={Users} title={t('nav.users')} desc={`${stats.total_users} ${t('users.total_label')}`} color="bg-slate-600" onClick={() => navigate('/admin/users')} />
             </div>
 
-            {/* Worker Detail Drawer */}
+            {/* Worker Detail Inspector Sheet */}
             {selectedWorker && (
-                <div className="fixed inset-0 z-[9999] flex">
-                    <div className="flex-1 bg-black/50 backdrop-blur-sm" onClick={closeWorkerDetail} />
-                    <div className="w-full max-w-lg bg-white dark:bg-slate-900 shadow-2xl overflow-y-auto" style={{ animation: 'slideInRight 0.25s ease-out' }}>
-                        <div className="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 px-6 py-4 flex items-center justify-between z-10">
-                            <button onClick={closeWorkerDetail} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900 font-medium">
-                                <ArrowLeft className="w-4 h-4" /> {t('common.back')}
+                <div className="fixed inset-0 z-[80] flex justify-end p-2 sm:p-4 overscroll-contain">
+                    <div className="fixed inset-0 ui-sheet-backdrop" onClick={closeWorkerDetail} />
+                    <div role="dialog" aria-modal="true" aria-label={workerDetail?.worker?.full_name || 'Detalii angajat'} className="w-full max-w-lg ui-sheet overflow-y-auto overscroll-contain relative z-10 max-h-full motion-safe:animate-slide-in-right">
+                        <div className="sticky top-0 ui-sheet-header px-5 py-3.5 flex items-center justify-between z-20">
+                            <button type="button" onClick={closeWorkerDetail} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm text-slate-700 dark:text-slate-200 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] font-medium transition-colors">
+                                <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t('common.back')}
                             </button>
-                            <button onClick={closeWorkerDetail} className="p-1.5 hover:bg-slate-100 rounded-full"><X className="w-5 h-5 text-slate-400" /></button>
+                            <button type="button" aria-label="Închide" onClick={closeWorkerDetail} className="min-w-[32px] min-h-[32px] flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors">
+                                <X className="w-4 h-4 text-slate-500 dark:text-slate-300" aria-hidden="true" />
+                            </button>
                         </div>
 
                         {detailLoading ? (
-                            <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-blue-500" /></div>
+                            <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin tenant-text" /></div>
                         ) : workerDetail ? (
-                            <div className="p-6 space-y-6">
+                            <div className="p-5 sm:p-6 space-y-5">
                                 {/* Worker Profile */}
                                 <div className="flex items-center gap-4">
                                     <AvatarImg path={workerDetail.worker.avatar_path} name={workerDetail.worker.full_name} size="w-16 h-16" textSize="text-xl" />
-                                    <div>
-                                        <h2 
-                                            className="text-xl font-bold text-slate-900 hover:text-blue-600 cursor-pointer transition-colors"
+                                    <div className="min-w-0">
+                                        <h2
+                                            className="text-xl font-bold tracking-tight text-slate-900 dark:text-white hover:text-[var(--tenant-accent-text)] cursor-pointer transition-colors truncate"
                                             onClick={() => navigate(`/admin/employees/${workerDetail.worker.id}`)}
                                         >
                                             {workerDetail.worker.full_name}
                                         </h2>
-                                        <p className="text-sm text-slate-500">{workerDetail.worker.employee_code} • {workerDetail.worker.role_name}</p>
+                                        <p className="text-sm text-slate-500 dark:text-slate-400 tabular-nums mb-1">{workerDetail.worker.employee_code} • {workerDetail.worker.role_name}</p>
                                         <StatusBadge status={selectedWorker.status} is_on_break={selectedWorker.is_on_break} is_outside_geofence={selectedWorker.is_outside_geofence} gps_lost={selectedWorker.gps_lost} />
                                     </div>
                                 </div>
 
                                 {/* Contact */}
-                                <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4 space-y-2">
+                                <div className="ui-inset-card p-4 space-y-2.5">
                                     {workerDetail.worker.phone && (
                                         <div className="flex items-center gap-3 text-sm">
-                                            <Phone className="w-4 h-4 text-slate-400" />
-                                            <a href={`tel:${workerDetail.worker.phone}`} className="text-blue-600 hover:underline">{workerDetail.worker.phone}</a>
+                                            <Phone className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                                            <a href={`tel:${workerDetail.worker.phone}`} className="tenant-text font-medium hover:underline tabular-nums">{workerDetail.worker.phone}</a>
                                         </div>
                                     )}
                                     {workerDetail.worker.email && (
                                         <div className="flex items-center gap-3 text-sm">
-                                            <Mail className="w-4 h-4 text-slate-400" />
-                                            <span className="text-slate-700">{workerDetail.worker.email}</span>
+                                            <Mail className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                                            <span className="text-slate-700 dark:text-slate-200 truncate">{workerDetail.worker.email}</span>
                                         </div>
                                     )}
                                 </div>
 
                                 {/* Today's Shift Summary */}
                                 <div>
-                                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">{t('dashboard.todays_shift')}</h3>
-                                    <div className="grid grid-cols-3 gap-3">
-                                        <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-center">
-                                            <div className="text-lg font-bold text-blue-600">{formatTime(getLiveHours(selectedWorker))}</div>
-                                            <div className="text-[10px] text-blue-500 mt-0.5">{t('dashboard.hours_worked')}</div>
+                                    <h3 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-[0.06em] mb-3">{t('dashboard.todays_shift')}</h3>
+                                    <div className="grid grid-cols-3 gap-2.5">
+                                        <div className="ui-inset-card p-3 text-center">
+                                            <div className="text-lg font-bold tenant-text tabular-nums">{formatTime(getLiveHours(selectedWorker))}</div>
+                                            <div className="text-[10px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">{t('dashboard.hours_worked')}</div>
                                         </div>
-                                        <div className="bg-orange-50 border border-orange-100 rounded-xl p-3 text-center">
-                                            <div className="text-lg font-bold text-orange-600">{formatTime(selectedWorker.break_hours || 0)}</div>
-                                            <div className="text-[10px] text-orange-500 mt-0.5">{t('dashboard.break')}</div>
+                                        <div className="ui-inset-card p-3 text-center">
+                                            <div className="text-lg font-bold text-orange-600 dark:text-orange-400 tabular-nums">{formatTime(selectedWorker.break_hours || 0)}</div>
+                                            <div className="text-[10px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">{t('dashboard.break')}</div>
                                         </div>
-                                        <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-center">
-                                            <div className="text-lg font-bold text-slate-700">
-                                                {selectedWorker.check_in_time ? new Date(selectedWorker.check_in_time).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' }) : '—'}
+                                        <div className="ui-inset-card p-3 text-center">
+                                            <div className="text-lg font-bold text-slate-800 dark:text-white tabular-nums">
+                                                {selectedWorker.check_in_time ? new Date(selectedWorker.check_in_time).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) : '—'}
                                             </div>
-                                            <div className="text-[10px] text-slate-500 mt-0.5">Check-in</div>
+                                            <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Check-in</div>
                                         </div>
                                     </div>
                                 </div>
@@ -1045,19 +1060,19 @@ export default function AdminOverview() {
                                 {/* Today's Activities */}
                                 {selectedWorker.activities && selectedWorker.activities.length > 0 && (
                                     <div>
-                                        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">{t('dashboard.reported_activities_today')}</h3>
+                                        <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">{t('dashboard.reported_activities_today')}</h3>
                                         <div className="space-y-2">
                                             {selectedWorker.activities.map((act, i) => (
-                                                <div key={i} className="flex items-center justify-between bg-violet-50 border border-violet-100 rounded-xl px-4 py-3">
+                                                <div key={i} className="ui-inset-card flex items-center justify-between px-4 py-3">
                                                     <div>
-                                                        <span className="text-sm font-medium text-slate-700">{act.name}</span>
+                                                        <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{act.name}</span>
                                                         {act.added_at && (
-                                                            <span className="ml-2 text-[11px] text-slate-400">
-                                                                {new Date(act.added_at).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' })}
+                                                            <span className="ml-2 text-[11px] text-slate-400 tabular-nums">
+                                                                {new Date(act.added_at).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' })}
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <span className="text-sm font-bold text-violet-600">{act.quantity} <span className="text-xs text-slate-400 font-normal">{act.unit_type}</span></span>
+                                                    <span className="text-sm font-bold tenant-text tabular-nums">{act.quantity} <span className="text-xs text-slate-400 font-normal">{act.unit_type}</span></span>
                                                 </div>
                                             ))}
                                         </div>
@@ -1066,36 +1081,36 @@ export default function AdminOverview() {
 
                                 {/* History Summary */}
                                 <div className="grid grid-cols-2 gap-3">
-                                    <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 text-center">
-                                        <div className="text-2xl font-bold text-indigo-600">{workerDetail.summary.total_days}</div>
-                                        <div className="text-xs text-indigo-500 mt-1">{t('dashboard.total_days_worked')}</div>
+                                    <div className="ui-inset-card p-4 text-center">
+                                        <div className="text-2xl font-bold tenant-text tabular-nums">{workerDetail.summary.total_days}</div>
+                                        <div className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-1">{t('dashboard.total_days_worked')}</div>
                                     </div>
-                                    <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 text-center">
-                                        <div className="text-2xl font-bold text-emerald-600">{formatTime(workerDetail.summary.total_hours)}</div>
-                                        <div className="text-xs text-emerald-500 mt-1">{t('reports.total_hours')}</div>
+                                    <div className="ui-inset-card p-4 text-center">
+                                        <div className="text-2xl font-bold text-[var(--status-ok)] tabular-nums">{formatTime(workerDetail.summary.total_hours)}</div>
+                                        <div className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-1">{t('reports.total_hours')}</div>
                                     </div>
                                 </div>
 
                                 {/* Recent History */}
                                 <div>
-                                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">{t('dashboard.recent_timesheets')}</h3>
-                                    <div className="space-y-2">
+                                    <h3 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-[0.06em] mb-3">{t('dashboard.recent_timesheets')}</h3>
+                                    <div className="space-y-2.5">
                                         {workerDetail.history.slice(0, 7).map((entry, i) => (
-                                            <div key={i} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3">
+                                            <div key={i} className="ui-card p-3.5">
                                                 <div className="flex items-center justify-between mb-1">
-                                                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                                        {new Date(entry.date).toLocaleDateString('ro-RO', { timeZone: 'Europe/Berlin',  weekday: 'short', day: 'numeric', month: 'short' })}
+                                                    <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                                                        {new Date(entry.date).toLocaleDateString('ro-RO', { timeZone: 'Europe/Berlin', weekday: 'short', day: 'numeric', month: 'short' })}
                                                     </span>
-                                                    <span className="text-sm font-bold text-blue-600">{formatTime(entry.worked_hours)}</span>
+                                                    <span className="text-sm font-bold tenant-text tabular-nums">{formatTime(entry.worked_hours)}</span>
                                                 </div>
-                                                <div className="flex items-center gap-3 text-xs text-slate-500">
-                                                    <span className="flex items-center gap-1"><Building2 className="w-3 h-3" /> {entry.site_name}</span>
-                                                    {entry.check_in && <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {new Date(entry.check_in).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' })}</span>}
+                                                <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                                                    <span className="flex items-center gap-1"><Building2 className="w-3 h-3" aria-hidden="true" /> {entry.site_name}</span>
+                                                    {entry.check_in && <span className="flex items-center gap-1"><Clock className="w-3 h-3" aria-hidden="true" /> {new Date(entry.check_in).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' })}</span>}
                                                 </div>
                                                 {entry.activities.length > 0 && (
-                                                    <div className="flex flex-wrap gap-1 mt-2">
+                                                    <div className="flex flex-wrap gap-1.5 mt-2">
                                                         {entry.activities.map((a, j) => (
-                                                            <span key={j} className="text-[11px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full border border-blue-100">
+                                                            <span key={j} className="text-[11px] tenant-badge px-2 py-0.5 rounded-lg font-medium">
                                                                 {a.name}: {a.quantity} {a.unit_type}
                                                             </span>
                                                         ))}
@@ -1118,26 +1133,26 @@ export default function AdminOverview() {
                 <>
                     <div className="fixed inset-0 z-[100]" onClick={() => setActivityPopup(null)} />
                     <div
-                        className="fixed z-[110] bg-slate-900 text-white rounded-xl shadow-2xl p-3 min-w-[240px] max-w-[320px] animate-in fade-in zoom-in-95 duration-200"
+                        className="fixed z-[110] ui-glass-popover text-[var(--ui-label)] rounded-2xl p-3.5 min-w-[240px] max-w-[320px] motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200"
                         style={{
                             top: Math.max(10, Math.min(activityPopup.anchorRect.top - 10, window.innerHeight - 200)),
                             left: Math.max(10, Math.min(activityPopup.anchorRect.left, window.innerWidth - 260)),
                         }}
                     >
-                        <div className="flex items-center justify-between mb-3 border-b border-slate-700 pb-2">
-                            <h4 className="font-bold text-[10px] text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                                <Activity className="w-3.5 h-3.5 text-purple-400" />
+                        <div className="flex items-center justify-between mb-3 border-b border-[var(--ui-separator)] pb-2">
+                            <h4 className="font-bold text-[10px] text-[var(--ui-label-secondary)] uppercase tracking-wider flex items-center gap-1.5">
+                                <Activity className="w-3.5 h-3.5 tenant-text" aria-hidden="true" />
                                 Activități Raportate
                             </h4>
-                            <button onClick={() => setActivityPopup(null)} className="p-1 hover:bg-slate-800 rounded-full text-slate-400 hover:text-white transition-colors">
-                                <X className="w-3.5 h-3.5" />
+                            <button type="button" aria-label="Închide" onClick={() => setActivityPopup(null)} className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/10 rounded-full text-[var(--ui-label-secondary)] hover:text-[var(--ui-label)] transition-colors">
+                                <X className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                         </div>
                         <div className="space-y-2 max-h-[40vh] overflow-y-auto hide-scrollbar">
                             {activityPopup.activities.map((a, i) => (
-                                <div key={i} className="flex justify-between items-center gap-4 bg-slate-800/50 rounded-2xl p-2 border border-slate-700/50">
-                                    <span className="font-medium text-slate-200 text-xs">{a.name}</span>
-                                    <span className="font-bold text-purple-300 text-xs whitespace-nowrap">{a.quantity} <span className="text-[10px] text-slate-400 font-normal">{a.unit_type}</span></span>
+                                <div key={i} className="ui-inset-card flex justify-between items-center gap-4 p-2.5">
+                                    <span className="font-medium text-xs">{a.name}</span>
+                                    <span className="font-bold tenant-text text-xs whitespace-nowrap tabular-nums">{a.quantity} <span className="text-[10px] text-[var(--ui-label-tertiary)] font-normal">{a.unit_type}</span></span>
                                 </div>
                             ))}
                         </div>
@@ -1157,12 +1172,12 @@ export default function AdminOverview() {
 function AvatarImg({ path, name, size = 'w-8 h-8', textSize = 'text-xs' }) {
     if (path) {
         return (
-            <div className={`shrink-0 group flex items-center justify-center`}>
-                <img 
-                    src={path.startsWith('http') ? path : `${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${path}`} 
-                    alt="" 
-                    className={`${size} rounded-2xl object-cover object-[center_20%] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 relative z-0 hover:z-50 transition-transform duration-200 hover:scale-[2.5] hover:shadow-2xl`} 
-                    onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }} 
+            <div className="shrink-0 group flex items-center justify-center">
+                <img
+                    src={path.startsWith('http') ? path : `${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${path}`}
+                    alt=""
+                    className={`${size} rounded-2xl object-cover object-[center_20%] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 relative z-0 hover:z-50 transition-transform duration-200 hover:scale-[2.5] hover:shadow-2xl`}
+                    onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }}
                 />
                 <div className={`${size} rounded-2xl bg-slate-100 dark:bg-slate-800 items-center justify-center font-bold ${textSize} text-slate-500 shrink-0 hidden`}>
                     {name?.substring(0, 2).toUpperCase() || 'W'}
@@ -1180,49 +1195,58 @@ function AvatarImg({ path, name, size = 'w-8 h-8', textSize = 'text-xs' }) {
 function StatusBadge({ status, is_on_break, is_outside_geofence, gps_lost }) {
     const { t } = useTranslation()
     if (status === 'geofence' || is_outside_geofence) {
-        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700"><ShieldAlert className="w-3 h-3" /> {t('dashboard.outside_zone')}</span>
+        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300"><ShieldAlert className="w-3 h-3" /> {t('dashboard.outside_zone')}</span>
     }
     if (status === 'gps_pierdut' || gps_lost) {
-        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700"><WifiOff className="w-3 h-3" /> {t('dashboard.gps_lost')}</span>
+        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"><WifiOff className="w-3 h-3" /> {t('dashboard.gps_lost')}</span>
     }
     if (status === 'pauză' || is_on_break) {
-        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700"><Coffee className="w-3 h-3" /> {t('dashboard.on_break_status')}</span>
+        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300"><Coffee className="w-3 h-3" /> {t('dashboard.on_break_status')}</span>
     }
     if (status === 'terminat') {
-        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600"><CheckCircle className="w-3 h-3" /> {t('dashboard.done')}</span>
+        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-black/[0.06] text-slate-600 dark:bg-white/[0.1] dark:text-slate-300"><CheckCircle className="w-3 h-3" /> {t('dashboard.done')}</span>
     }
-    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700"><span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" /> {t('dashboard.working')}</span>
+    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 dark:bg-emerald-950/60 dark:text-emerald-300"><span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" /> {t('dashboard.working')}</span>
 }
 
-function KPICard({ label, value, icon: Icon, gradient, onClick, pulse, isText }) {
+function KPICard({ label, value, icon: Icon, tone = 'blue', onClick, pulse, isText }) {
+    const toneStyles = {
+        blue: 'tenant-soft tenant-text',
+        indigo: 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-400/18 dark:text-indigo-400',
+        emerald: 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-400/18 dark:text-emerald-400',
+        orange: 'bg-orange-500/12 text-orange-600 dark:bg-orange-400/18 dark:text-orange-400',
+        sky: 'bg-sky-500/12 text-sky-600 dark:bg-sky-400/18 dark:text-sky-400',
+        violet: 'bg-violet-500/12 text-violet-600 dark:bg-violet-400/18 dark:text-violet-400',
+    }
     return (
         <div
             onClick={onClick}
-            className={`bg-gradient-to-br ${gradient} text-white rounded-xl p-4 shadow-xl relative overflow-hidden ${onClick ? 'cursor-pointer hover:scale-105 transition-transform' : ''}`}
+            className={`ui-card p-4 transition-all duration-200 min-w-0 ${onClick ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md' : ''}`}
         >
-            <div className="relative z-10">
-                <div className="flex items-center justify-between mb-1">
-                    <Icon className="w-4 h-4 opacity-80" />
-                    {pulse && <span className="w-2 h-2 rounded-full bg-white animate-pulse" />}
+            <div className="flex items-center justify-between mb-2.5">
+                <div className={`w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0 ${toneStyles[tone] || toneStyles.blue}`}>
+                    <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
                 </div>
-                <div className={`${isText ? 'text-xl' : 'text-2xl'} font-bold`}>{value}</div>
-                <div className="text-[11px] opacity-80 mt-0.5">{label}</div>
+                {pulse && <span className="w-2 h-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20 animate-pulse" />}
             </div>
-            <div className="absolute -right-2 -bottom-2 opacity-10"><Icon className="w-16 h-16" /></div>
+            <div className={`${isText ? 'text-xl sm:text-[22px]' : 'text-2xl sm:text-[26px]'} font-bold tracking-tight text-slate-900 dark:text-white tabular-nums truncate`}>
+                {value}
+            </div>
+            <div className="text-[12px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">{label}</div>
         </div>
     )
 }
 
 function QuickAction({ icon: Icon, title, desc, color, onClick }) {
     return (
-        <div onClick={onClick} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition-all shadow-md">
+        <div onClick={onClick} className="ui-card p-4 cursor-pointer hover:-translate-y-0.5 hover:shadow-md transition-all">
             <div className="flex items-start gap-3">
                 <div className={`p-2 ${color} rounded-full`}>
-                    <Icon className="w-4 h-4 text-white" />
+                    <Icon className="w-4 h-4 text-white" aria-hidden="true" />
                 </div>
                 <div className="flex-1 min-w-0">
-                    <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
-                    <p className="text-xs text-slate-500 truncate">{desc}</p>
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{desc}</p>
                 </div>
             </div>
         </div>

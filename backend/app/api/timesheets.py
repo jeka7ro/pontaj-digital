@@ -1075,39 +1075,60 @@ def get_worker_history(
         ts_query = ts_query.filter(Timesheet.date <= date.fromisoformat(date_to))
     
     timesheets = ts_query.order_by(Timesheet.date.desc()).limit(60).all()
-    
+
+    ts_ids = [ts.id for ts in timesheets]
+    all_segments = db.query(TimesheetSegment).filter(
+        TimesheetSegment.timesheet_id.in_(ts_ids)
+    ).order_by(TimesheetSegment.check_in_time.asc()).all() if ts_ids else []
+    segs_by_ts = {}
+    for seg in all_segments:
+        segs_by_ts.setdefault(seg.timesheet_id, []).append(seg)
+
+    site_ids = list({seg.site_id for seg in all_segments if seg.site_id})
+    sites_dict = {
+        s.id: s for s in db.query(ConstructionSite).filter(ConstructionSite.id.in_(site_ids)).all()
+    } if site_ids else {}
+
+    all_lines = db.query(TimesheetLine).filter(
+        TimesheetLine.timesheet_id.in_(ts_ids)
+    ).all() if ts_ids else []
+    lines_by_ts = {}
+    for tl in all_lines:
+        lines_by_ts.setdefault(tl.timesheet_id, []).append(tl)
+
+    act_ids = list({tl.activity_id for tl in all_lines if tl.activity_id})
+    acts_dict = {
+        a.id: a for a in db.query(Activity).filter(Activity.id.in_(act_ids)).all()
+    } if act_ids else {}
+
+    now = get_local_now()
     history = []
     total_worked_all = 0
     total_days = len(timesheets)
-    
+
     for ts in timesheets:
-        segments = db.query(TimesheetSegment).filter(
-            TimesheetSegment.timesheet_id == ts.id
-        ).order_by(TimesheetSegment.check_in_time.asc()).all()
-        
+        segments = segs_by_ts.get(ts.id, [])
+
         if not segments:
             continue
-        
+
         first_seg = segments[0]
         last_seg = segments[-1]
-        
-        site = db.query(ConstructionSite).filter(
-            ConstructionSite.id == first_seg.site_id
-        ).first()
-        
-        now = get_local_now()
+
+        site = sites_dict.get(first_seg.site_id)
+
         total_worked = 0
         total_break = 0
         is_on_break = False
         all_checked_out = True
-        
+
         for seg in segments:
             if seg.check_out_time:
                 seg_hours = (seg.check_out_time - seg.check_in_time).total_seconds() / 3600
             else:
                 seg_hours = (now - seg.check_in_time).total_seconds() / 3600
                 all_checked_out = False
-            
+
             seg_break = 0
             if seg.break_start_time:
                 if seg.break_end_time:
@@ -1115,25 +1136,20 @@ def get_worker_history(
                 else:
                     seg_break = (now - seg.break_start_time).total_seconds() / 3600
                     is_on_break = True
-            
+
             total_worked += max(0, seg_hours - max(0, seg_break))
             total_break += max(0, seg_break)
-        
+
         if all_checked_out:
             status = "terminat"
         elif is_on_break:
             status = "pauză"
         else:
             status = "activ"
-        
-        # Activities
-        activity_lines = db.query(TimesheetLine).filter(
-            TimesheetLine.timesheet_id == ts.id
-        ).all()
-        
+
         activities = []
-        for tl in activity_lines:
-            act = db.query(Activity).filter(Activity.id == tl.activity_id).first()
+        for tl in lines_by_ts.get(ts.id, []):
+            act = acts_dict.get(tl.activity_id)
             if act:
                 activities.append({
                     "name": act.name,

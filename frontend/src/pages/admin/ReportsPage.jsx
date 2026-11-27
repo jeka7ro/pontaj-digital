@@ -210,13 +210,13 @@ export default function ReportsPage() {
     const byEmployeeColumns = [
         { key: 'name', label: 'Angajat', sortable: true, render: (r) => <span className="font-semibold text-slate-800 dark:text-slate-200">{r.name}</span> },
         { key: 'days', label: t('timesheets.days_worked'), sortable: true, render: (r) => <span className="text-right block">{r.days}</span> },
-        { key: 'hours', label: 'Total Ore', sortable: true, render: (r) => <span className="font-bold text-blue-600 text-right block">{Math.round(r.hours * 10) / 10}h</span> },
-        { key: 'avg', label: t('reports.table.avg_day'), sortable: false, render: (r) => <span className="text-right block">{Math.round((r.hours / r.days) * 10) / 10}h</span> },
+        { key: 'hours', label: 'Total Ore', sortable: true, render: (r) => <span className="font-bold tenant-text text-right block tabular-nums">{Math.round(r.hours * 10) / 10}h</span> },
+        { key: 'avg', label: t('reports.table.avg_day'), sortable: false, render: (r) => <span className="text-right block tabular-nums">{Math.round((r.hours / r.days) * 10) / 10}h</span> },
         { key: 'chart', label: 'Grafic', sortable: false, render: (r) => {
             const maxH = charts?.byEmployee[0]?.hours || 1;
             return (
                 <div className="w-48 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all" style={{ width: `${(r.hours / maxH) * 100}%` }} />
+                    <div className="h-full rounded-full transition-all" style={{ width: `${(r.hours / maxH) * 100}%`, background: 'var(--tenant-accent-gradient)' }} />
                 </div>
             )
         }}
@@ -225,9 +225,9 @@ export default function ReportsPage() {
     return (
         <div className="p-8 min-h-screen">
             {/* Header */}
-            <div className="mb-6">
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('reports.title')}</h1>
-                <p className="text-sm text-slate-600 dark:text-slate-400">{t('reports.subtitle')}</p>
+            <div className="mb-5">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{t('reports.title')}</h1>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">{t('reports.subtitle')}</p>
             </div>
 
             {/* Filters Card */}
@@ -463,13 +463,13 @@ export default function ReportsPage() {
                                                 }`}>{i + 1}</span>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between mb-0.5">
-                                                    <span className="text-sm font-medium text-slate-700 truncate">{emp.name}</span>
-                                                    <span className="text-sm font-bold text-blue-600 ml-2">{Math.round(emp.hours * 10) / 10}h</span>
+                                                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">{emp.name}</span>
+                                                    <span className="text-sm font-bold tenant-text ml-2 tabular-nums">{Math.round(emp.hours * 10) / 10}h</span>
                                                 </div>
-                                                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                                <div className="h-1.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
                                                     <div
-                                                        className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all"
-                                                        style={{ width: `${(emp.hours / maxH) * 100}%` }}
+                                                        className="h-full rounded-full transition-all"
+                                                        style={{ width: `${(emp.hours / maxH) * 100}%`, background: 'var(--tenant-accent-gradient)' }}
                                                     />
                                                 </div>
                                             </div>

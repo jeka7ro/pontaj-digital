@@ -88,15 +88,17 @@ export default function Login() {
                     </p>
                 </div>
 
-                {/* Login Card */}
-                <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/50 p-8 border border-slate-200/50 slide-up">
+                {/* Login Card (Apple iOS 26 Light Liquid Glass Surface — auth logic untouched) */}
+                <div className="bg-white/90 backdrop-blur-2xl rounded-[28px] shadow-[0_24px_64px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.95)] p-7 sm:p-8 border border-white/80 slide-up">
                     <form onSubmit={handleSubmit} className="space-y-5">
                         {/* Employee Code Input */}
                         <div>
-                            <label className="block text-sm font-semibold text-slate-700 mb-2">
+                            <label htmlFor="employee-code" className="block text-sm font-semibold text-slate-700 mb-2">
                                 Cod Angajat
                             </label>
                             <input
+                                id="employee-code"
+                                name="employee_code"
                                 type="text"
                                 value={employeeCode}
                                 onChange={(e) => setEmployeeCode(e.target.value)}
@@ -105,6 +107,11 @@ export default function Login() {
                          outline-none transition-all duration-200 text-slate-900 font-medium
                          placeholder:text-slate-400 placeholder:font-normal"
                                 placeholder="EMP001"
+                                autoComplete="username"
+                                autoCorrect="off"
+                                autoCapitalize="characters"
+                                spellCheck={false}
+                                enterKeyHint="next"
                                 required
                                 autoFocus
                             />
@@ -112,11 +119,13 @@ export default function Login() {
 
                         {/* PIN Input */}
                         <div>
-                            <label className="block text-sm font-semibold text-slate-700 mb-2">
+                            <label htmlFor="employee-pin" className="block text-sm font-semibold text-slate-700 mb-2">
                                 PIN (4 cifre)
                             </label>
                             <div className="relative">
                                 <input
+                                    id="employee-pin"
+                                    name="pin"
                                     type={showPin ? 'text' : 'password'}
                                     value={pin}
                                     onChange={(e) => setPin(e.target.value.slice(0, 4))}
@@ -125,6 +134,9 @@ export default function Login() {
                              outline-none transition-all duration-200 text-slate-900 font-medium
                              placeholder:text-slate-400 placeholder:font-normal"
                                     placeholder="••••"
+                                    inputMode="numeric"
+                                    autoComplete="current-password"
+                                    enterKeyHint="done"
                                     maxLength={4}
                                     pattern="[0-9]{4}"
                                     required
@@ -132,9 +144,11 @@ export default function Login() {
                                 <button
                                     type="button"
                                     onClick={() => setShowPin(!showPin)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 transition-colors"
+                                    aria-label={showPin ? 'Ascunde PIN' : 'Arată PIN'}
+                                    aria-pressed={showPin}
+                                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
                                 >
-                                    {showPin ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                    {showPin ? <EyeOff className="w-5 h-5" aria-hidden="true" /> : <Eye className="w-5 h-5" aria-hidden="true" />}
                                 </button>
                             </div>
                         </div>
@@ -161,11 +175,8 @@ export default function Login() {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white 
-                       px-6 py-3.5 rounded-xl font-semibold text-base
-                       hover:from-blue-700 hover:to-indigo-700
-                       active:scale-[0.98] transition-all duration-200
-                       shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40
+                            className="w-full apple-btn-primary 
+                       px-6 py-3.5 rounded-2xl font-semibold text-base
                        disabled:opacity-50 disabled:cursor-not-allowed
                        flex items-center justify-center gap-2 group"
                         >

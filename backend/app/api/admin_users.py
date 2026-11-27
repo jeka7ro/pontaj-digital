@@ -530,8 +530,12 @@ def get_users(
     current_admin: Admin = Depends(get_current_admin)
 ):
     """Get paginated list of users with optional filters. Default shows only ACTIVE users."""
-    from sqlalchemy.orm import joinedload
-    query = db.query(User).options(joinedload(User.role), joinedload(User.site))
+    from sqlalchemy.orm import joinedload, selectinload
+    query = db.query(User).options(
+        joinedload(User.role),
+        joinedload(User.site),
+        selectinload(User.evaluations),
+    )
     
     if search:
         query = query.filter(or_(

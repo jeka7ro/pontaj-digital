@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
 import { useTranslation } from 'react-i18next'
+import SearchableSelect from '../../components/SearchableSelect'
 import {
     Plus, Edit2, Trash2, Loader2, Activity as ActivityIcon, Activity,
     CheckCircle, XCircle, X, ChevronDown, ChevronRight, Palette,
@@ -246,18 +247,11 @@ export default function ActivitiesManagement() {
 
     return (
         <div className="p-8">
-            {/* Header */}
-            <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
-                <div>
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
-                        <div className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
-                            <ActivityIcon className="w-5 h-5" />
-                        </div>
-                        {t('activities.title')}
-                    </h1>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
+            <div className="mb-5">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{t('activities.title')}</h1>
+            </div>
+            {/* Search & Actions Bar */}
+            <div className="flex flex-wrap items-center justify-end gap-2.5 mb-6">
                     {/* The "Bubble" Search */}
                     <div className="relative group flex items-center">
                         <div className="absolute left-3.5 text-slate-400 group-focus-within:text-blue-500 transition-colors">
@@ -334,7 +328,6 @@ export default function ActivitiesManagement() {
                         <Plus className="w-4 h-4" />
                         {t('activities.new_activity')}
                     </button>
-                </div>
             </div>
 
             {/* Stats Cards */}
@@ -584,7 +577,7 @@ export default function ActivitiesManagement() {
                                             type="text"
                                             value={categoryForm.color}
                                             onChange={(e) => setCategoryForm({ ...categoryForm, color: e.target.value })}
-                                            className="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-violet-500 outline-none transition-all font-mono text-sm uppercase"
+                                            className="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-violet-500 outline-none transition-all tabular-nums text-sm uppercase"
                                             placeholder="#3B82F6"
                                         />
                                     </div>
@@ -633,33 +626,32 @@ export default function ActivitiesManagement() {
 
             {/* Activity Modal */}
             {showActivityModal && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full shadow-2xl max-h-[90vh] overflow-hidden flex flex-col border border-slate-200/50 dark:border-slate-800/50" onClick={e => e.stopPropagation()}>
-                        <div className="bg-gradient-to-r from-blue-500 to-indigo-600 p-6 flex justify-between items-center text-white shrink-0">
-                            <h2 className="text-xl font-bold flex items-center gap-2">
-                                <Activity className="w-6 h-6" />
+                <div className="fixed inset-0 ui-sheet-backdrop flex items-center justify-center z-50 p-4 overscroll-contain">
+                    <div className="ui-sheet max-w-lg w-full max-h-[90vh] overflow-hidden flex flex-col overscroll-contain" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-5 sm:p-6 flex justify-between items-center shrink-0">
+                            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+                                <span className="w-9 h-9 rounded-xl tenant-soft tenant-text flex items-center justify-center shrink-0">
+                                    <Activity className="w-5 h-5" aria-hidden="true" />
+                                </span>
                                 {editingActivity ? t('activities.edit_activity') : t('activities.new_activity')}
                             </h2>
-                            <button onClick={() => { setShowActivityModal(false); setEditingActivity(null); }} className="text-white/80 hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors">
-                                <X className="w-5 h-5" />
+                            <button type="button" aria-label="Închide" onClick={() => { setShowActivityModal(false); setEditingActivity(null); }} className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white p-1.5 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors">
+                                <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
                         <div className="p-6 overflow-y-auto custom-scrollbar">
                             <form onSubmit={handleSaveActivity} className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('activities.categories')}</label>
-                                    <select
+                                    <label htmlFor="act-cat-select" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('activities.categories')}</label>
+                                    <SearchableSelect
+                                        id="act-cat-select"
                                         value={activityForm.category_id}
-                                        onChange={(e) => setActivityForm({ ...activityForm, category_id: e.target.value })}
-                                        className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                                    >
-                                        <option value="">{t('activities.no_category')}</option>
-                                        {categoryList.map(cat => (
-                                            <option key={cat.id} value={cat.id}>
-                                                {cat.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        onChange={(val) => setActivityForm({ ...activityForm, category_id: val })}
+                                        placeholder={t('activities.no_category')}
+                                        emptyLabel={t('activities.no_category')}
+                                        searchPlaceholder="Caută categorie..."
+                                        options={categoryList.map(cat => ({ value: cat.id, label: cat.name }))}
+                                    />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('activities.activity_name')}</label>

@@ -2,7 +2,7 @@
 Admin API endpoints for construction sites management
 """
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
 from typing import List, Optional
 from pydantic import BaseModel, Field
@@ -162,7 +162,7 @@ def get_sites(
     """
     Get paginated list of construction sites
     """
-    query = db.query(ConstructionSite)
+    query = db.query(ConstructionSite).options(joinedload(ConstructionSite.client))
     
     # Apply filters
     if search:

@@ -339,11 +339,9 @@ export default function TasksManagement() {
     return (
         <div className={`p-4 sm:p-6 lg:p-8 flex flex-col ${viewMode === 'list' ? 'h-full' : 'min-h-full'}`}>
             <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
-                        Management Sarcini
-                    </h1>
-                </div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    Management Sarcini
+                </h1>
                 {/* View Toggles */}
                 <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-full sm:w-auto">
                     <button 

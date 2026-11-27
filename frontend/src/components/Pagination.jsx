@@ -76,18 +76,22 @@ export default function Pagination({
                 <span>Pagina {currentPage} din {totalPages || 1}</span>
                 <div className="flex gap-1">
                     <button
+                        type="button"
+                        aria-label="Pagina anterioară"
                         onClick={handlePrevious}
                         disabled={currentPage === 1}
                         className="p-1.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 transition-colors"
                     >
-                        <ChevronLeft className="w-4 h-4" />
+                        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
+                        type="button"
+                        aria-label="Pagina următoare"
                         onClick={handleNext}
                         disabled={currentPage === totalPages || totalPages === 0}
                         className="p-1.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 transition-colors"
                     >
-                        <ChevronRight className="w-4 h-4" />
+                        <ChevronRight className="w-4 h-4" aria-hidden="true" />
                     </button>
                 </div>
             </div>

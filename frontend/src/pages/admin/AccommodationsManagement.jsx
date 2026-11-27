@@ -3,6 +3,7 @@ import { BedDouble, Plus, Search, X, ChevronLeft, ChevronRight, Loader2, Edit2, 
 import api from '../../lib/api';
 import { useTranslation } from 'react-i18next';
 import { useUIStore } from '../../store/uiStore'
+import SearchableSelect from '../../components/SearchableSelect'
 
 export default function AccommodationsManagement() {
     const { t } = useTranslation();
@@ -290,7 +291,7 @@ export default function AccommodationsManagement() {
                                         <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                             <UserPlus className="w-5 h-5 text-blue-500" /> Adaugă Muncitori
                                         </h2>
-                                        <p className="text-xs text-slate-400 mt-0.5">📍 {detailAcc.name} &middot; {available.length} disponibili &middot; <span className="text-blue-500 font-bold">{selectedUserIds.length} selectați</span></p>
+                                        <p className="text-xs text-slate-400 mt-0.5">{detailAcc.name} &middot; {available.length} disponibili &middot; <span className="text-blue-500 font-bold">{selectedUserIds.length} selectați</span></p>
                                     </div>
                                     <button onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" /></button>
                                 </div>
@@ -309,14 +310,17 @@ export default function AccommodationsManagement() {
                                                 className="w-full h-9 pl-10 pr-4 bg-slate-50 dark:bg-slate-800 text-sm border border-slate-200 dark:border-slate-700 rounded-full focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                                             />
                                         </div>
-                                        <select
-                                            value={siteFilter}
-                                            onChange={e => setSiteFilter(e.target.value)}
-                                            className="h-9 px-3 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full focus:ring-2 focus:ring-blue-500 outline-none transition-all max-w-[160px] truncate"
-                                        >
-                                            <option value="">Toate șantierele</option>
-                                            {allSites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                        </select>
+                                        <div className="w-full sm:w-52 shrink-0">
+                                            <SearchableSelect
+                                                value={siteFilter}
+                                                onChange={setSiteFilter}
+                                                placeholder="Toate șantierele"
+                                                emptyLabel="Toate șantierele"
+                                                searchPlaceholder="Caută șantier..."
+                                                triggerClassName="!min-h-[36px] !py-1.5 !rounded-full !text-sm"
+                                                options={allSites.map(s => ({ value: s.id, label: s.name }))}
+                                            />
+                                        </div>
                                     </div>
                                     <div className="flex items-center justify-between">
                                         <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-600 dark:text-slate-300 font-semibold select-none">
@@ -401,16 +405,9 @@ export default function AccommodationsManagement() {
         <>
             <div className="p-4 md:p-8 max-w-7xl mx-auto">
                 {/* Header */}
-                <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 rounded-xl">
-                            <BedDouble className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-bold text-slate-900 dark:text-white">{t('accommodations.title')}</h1>
-                            <p className="text-xs text-slate-400 mt-0.5">{accommodations.length} cazări înregistrate</p>
-                        </div>
-                    </div>
+                <div className="mb-5">
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{t('accommodations.title')}</h1>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">{accommodations.length} cazări înregistrate</p>
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
@@ -582,7 +579,7 @@ export default function AccommodationsManagement() {
                                     <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                         <UserPlus className="w-5 h-5 text-blue-500" /> Adaugă Muncitori
                                     </h2>
-                                    <p className="text-xs text-slate-400 mt-0.5">📍 {detailAcc.name} &middot; {available.length} disponibili &middot; <span className="text-blue-500 font-bold">{selectedUserIds.length} selectați</span></p>
+                                    <p className="text-xs text-slate-400 mt-0.5">{detailAcc.name} &middot; {available.length} disponibili &middot; <span className="text-blue-500 font-bold">{selectedUserIds.length} selectați</span></p>
                                 </div>
                                 <button onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" /></button>
                             </div>
@@ -594,14 +591,17 @@ export default function AccommodationsManagement() {
                                             onChange={e => setWorkerSearch(e.target.value)} autoFocus
                                             className="w-full h-9 pl-10 pr-4 bg-slate-50 dark:bg-slate-800 text-sm border border-slate-200 dark:border-slate-700 rounded-full focus:ring-2 focus:ring-blue-500 outline-none transition-all" />
                                     </div>
-                                    <select
-                                        value={siteFilter}
-                                        onChange={e => setSiteFilter(e.target.value)}
-                                        className="h-9 px-3 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full focus:ring-2 focus:ring-blue-500 outline-none transition-all max-w-[160px] truncate"
-                                    >
-                                        <option value="">Toate șantierele</option>
-                                        {allSites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                    </select>
+                                    <div className="w-full sm:w-44 shrink-0">
+                                        <SearchableSelect
+                                            value={siteFilter}
+                                            onChange={setSiteFilter}
+                                            placeholder="Toate șantierele"
+                                            emptyLabel="Toate șantierele"
+                                            searchPlaceholder="Caută șantier..."
+                                            triggerClassName="!min-h-[36px] !py-1.5 !rounded-full !text-sm"
+                                            options={allSites.map(s => ({ value: s.id, label: s.name }))}
+                                        />
+                                    </div>
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-600 dark:text-slate-300 font-semibold select-none">
@@ -679,7 +679,7 @@ function FormModal({ show, editing, form, setForm, saving, onSave, onClose }) {
                         <BedDouble className="w-5 h-5 text-slate-500" />
                         {editing ? 'Modifică Cazare' : 'Cazare Nouă'}
                     </h2>
-                    <button onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" /></button>
+                    <button type="button" aria-label="Închide" onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" aria-hidden="true" /></button>
                 </div>
                 <form onSubmit={onSave} className="p-6 space-y-4">
                     <div>

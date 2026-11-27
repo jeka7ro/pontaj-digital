@@ -17,7 +17,7 @@ export default function AdminDashboard() {
     const navigate = useNavigate()
     const location = useLocation()
     const { t } = useTranslation()
-    const [sidebarOpen, setSidebarOpen] = useState(true)
+    const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true))
     const [showNotifications, setShowNotifications] = useState(false)
     const [notifications, setNotifications] = useState([])
     const [notifCount, setNotifCount] = useState(0)
@@ -85,7 +85,7 @@ export default function AdminDashboard() {
                     setShowBirthdayPopup(true)
                     localStorage.setItem('pontaj_birthday_shown_date', todayStr)
                 }
-            } catch(e) {}
+            } catch (e) { }
         }
         checkBirthdays()
     }, [])
@@ -185,10 +185,10 @@ export default function AdminDashboard() {
         ...cat,
         items: admin?.role === 'LOGISTICS'
             ? cat.items.filter(item => [
-                '/admin/warehouse', 
-                '/admin/fleet', 
+                '/admin/warehouse',
+                '/admin/fleet',
                 '/admin/fleet-cleaning',
-                '/admin/material-requests', 
+                '/admin/material-requests',
                 '/admin/expenses',
                 '/admin/alerts',
                 '/admin/emergencies',
@@ -239,75 +239,90 @@ export default function AdminDashboard() {
     }, [darkMode])
 
     return (
-        <div className={`h-screen w-full ${darkMode ? 'bg-slate-950' : 'bg-slate-50'} flex font-sans text-slate-800 transition-colors duration-300 overflow-hidden`}>
-            {/* Sidebar */}
-            <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-slate-900 border-r border-white/10 text-white transition-all duration-300 flex flex-col z-50 relative`}>
-                
+        <div className="h-screen w-full apple-canvas-ambient flex font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300 overflow-hidden md:p-3 md:gap-3">
+            {/* Sidebar (macOS Tahoe Floating Liquid Glass Chrome) */}
+            <aside className={`${sidebarOpen ? 'w-64' : 'w-[72px]'} ui-glass-sidebar md:rounded-[22px] text-slate-800 dark:text-slate-100 transition-all duration-300 flex flex-col z-50 relative shrink-0 border-r md:border border-black/[0.07] dark:border-white/15`}>
+
                 {/* Floating Toggle Button */}
                 <button
+                    type="button"
                     onClick={() => setSidebarOpen(!sidebarOpen)}
-                    className="absolute -right-3.5 top-7 w-7 h-7 bg-blue-600 border-2 border-slate-900 rounded-full flex items-center justify-center text-white hover:bg-blue-500 shadow-[0_0_10px_rgba(37,99,235,0.5)] z-[60] transition-transform duration-200 hover:scale-110"
+                    className="absolute -right-3.5 top-5 md:top-[26px] w-7 h-7 bg-white dark:bg-[#2c2c2e] border border-black/10 dark:border-white/15 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-[var(--tenant-accent-text)] shadow-md z-[60] motion-safe:transition-transform duration-200 hover:scale-105"
+                    aria-label={sidebarOpen ? t('admin.collapse_menu') : t('admin.expand_menu')}
+                    aria-expanded={sidebarOpen}
                     title={sidebarOpen ? t('admin.collapse_menu') : t('admin.expand_menu')}
                 >
-                    {sidebarOpen ? <ChevronLeft className="w-4 h-4 ml-[-1px]" /> : <ChevronRight className="w-4 h-4 mr-[-1px]" />}
+                    {sidebarOpen ? <ChevronLeft className="w-4 h-4 ml-[-1px]" aria-hidden="true" /> : <ChevronRight className="w-4 h-4 mr-[-1px]" aria-hidden="true" />}
                 </button>
-                {/* Logo Area matches Header height */}
-                <div className={`h-20 flex items-center border-b border-white/10 shrink-0 transition-colors ${sidebarOpen ? 'px-3' : 'px-0 justify-center'}`}>
+                {/* Logo Area */}
+                <div className={`h-16 md:h-20 flex items-center border-b border-black/[0.06] dark:border-white/[0.1] shrink-0 transition-colors ${sidebarOpen ? 'px-3' : 'px-0 justify-center'}`}>
                     <div className={`flex items-center ${sidebarOpen ? 'gap-2 w-full' : 'justify-center'}`}>
-                        <div className={`flex items-center justify-center shrink-0 ${sidebarOpen ? 'w-20 h-20 ml-2' : 'w-14 h-14'}`}>
-                            <img src="/log_elef.png" alt="Elefant Logo" className={`w-full h-full object-contain origin-center transition-transform pointer-events-none select-none ${sidebarOpen ? 'scale-[2.0] translate-y-1' : 'scale-[1.3]'}`} />
+                        <div className={`flex items-center justify-center shrink-0 ${sidebarOpen ? 'w-16 h-16 ml-1' : 'w-12 h-12'}`}>
+                            <img src="/log_elef.png" alt="Elefant Logo" className={`w-full h-full object-contain origin-center transition-transform pointer-events-none select-none ${sidebarOpen ? 'scale-[1.7] translate-y-0.5' : 'scale-[1.2]'}`} />
                         </div>
                         {sidebarOpen && (
-                            <div className="flex-1 min-w-0 pl-6 pr-2">
-                                <h2 className={`font-extrabold text-[12.5px] leading-tight tracking-tighter text-white/95`}>Smart Timesheet</h2>
-                                <p className="text-[8.5px] text-blue-500 uppercase tracking-widest font-bold mt-0.5">Pontaj Digital</p>
+                            <div className="flex-1 min-w-0 pl-3 pr-2">
+                                <h2 className="font-bold text-[13.5px] leading-tight tracking-tight text-slate-900 dark:text-white/95">Smart Timesheet</h2>
+                                <p className="text-[10px] tenant-text uppercase tracking-wider font-bold mt-0.5">Pontaj Digital</p>
                             </div>
                         )}
                     </div>
                 </div>
 
                 {/* Navigation */}
-                <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                <nav aria-label="Meniu administrator" className="flex-1 px-2.5 py-4 space-y-4 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                     {filteredCategories.map((cat, index) => (
                         <div key={cat.id} className="space-y-1">
                             {/* Category Header (Only visible if sidebar open) */}
                             {sidebarOpen && (
-                                <div 
+                                <button
+                                    type="button"
                                     onClick={() => toggleCategory(cat.id)}
-                                    className="flex items-center justify-between px-2 py-1.5 mb-1 cursor-pointer group select-none"
+                                    aria-expanded={expandedCategories[cat.id]}
+                                    className="w-full flex items-center justify-between px-2.5 py-1.5 mb-0.5 cursor-pointer group select-none text-left rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
                                 >
-                                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider group-hover:text-slate-300 transition-colors">
+                                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-[0.06em] group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors">
                                         {cat.label}
                                     </span>
-                                    <ChevronRight className={`w-3.5 h-3.5 text-slate-600 group-hover:text-slate-400 transition-transform duration-200 ${expandedCategories[cat.id] ? 'rotate-90' : ''}`} />
-                                </div>
+                                    <ChevronRight aria-hidden="true" className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform duration-200 ${expandedCategories[cat.id] ? 'rotate-90' : ''}`} />
+                                </button>
                             )}
 
                             {/* Items Container */}
-                            <div className={`space-y-1 overflow-hidden transition-all duration-300 ${sidebarOpen ? (expandedCategories[cat.id] ? 'max-h-[600px] opacity-100' : 'max-h-0 opacity-0') : 'max-h-none opacity-100'}`}>
+                            <div className={`space-y-0.5 overflow-hidden transition-all duration-300 ${sidebarOpen ? (expandedCategories[cat.id] ? 'max-h-[600px] opacity-100' : 'max-h-0 opacity-0') : 'max-h-none opacity-100'}`}>
                                 {cat.items.map((item) => (
                                     <NavLink
                                         key={item.path}
                                         to={item.path}
+                                        style={({ isActive }) =>
+                                            isActive
+                                                ? {
+                                                    background: 'var(--tenant-accent-gradient)',
+                                                    color: 'var(--tenant-accent-fg)',
+                                                    boxShadow: '0 4px 14px var(--tenant-accent-shadow)',
+                                                }
+                                                : undefined
+                                        }
                                         className={({ isActive }) =>
-                                            `flex items-center gap-3 px-3 py-2.5 rounded-full transition-all duration-200 ${isActive
-                                                ? 'bg-blue-600 text-white font-semibold shadow-md shadow-blue-500/20'
-                                                : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                                            `relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-150 ${isActive
+                                                ? 'font-semibold'
+                                                : 'text-slate-700 dark:text-slate-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-slate-900 dark:hover:text-white'
                                             }`
                                         }
+                                        aria-label={!sidebarOpen ? item.label : undefined}
                                         title={!sidebarOpen ? item.label : undefined}
                                     >
-                                        <item.icon className="w-5 h-5 shrink-0" />
-                                        {sidebarOpen && <span className="text-sm truncate flex-1">{item.label}</span>}
-                                        
+                                        <item.icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                                        {sidebarOpen && <span className="text-[13.5px] truncate flex-1">{item.label}</span>}
+
                                         {/* Badge Support */}
                                         {sidebarOpen && item.badge > 0 && (
-                                            <span className="ml-auto min-w-[20px] h-5 px-1.5 bg-orange-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                                            <span className="ml-auto min-w-[20px] h-5 px-1.5 bg-orange-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums">
                                                 {item.badge > 99 ? '99+' : item.badge}
                                             </span>
                                         )}
                                         {!sidebarOpen && item.badge > 0 && (
-                                            <span className="absolute left-7 top-1 w-2 h-2 bg-orange-500 rounded-full" />
+                                            <span className="absolute left-7 top-1.5 w-2 h-2 bg-orange-500 rounded-full" aria-hidden="true" />
                                         )}
                                     </NavLink>
                                 ))}
@@ -315,122 +330,151 @@ export default function AdminDashboard() {
 
                             {/* Separator when collapsed */}
                             {!sidebarOpen && index < filteredCategories.length - 1 && (
-                                <div className="h-px bg-white/5 my-3 mx-2" />
+                                <div className="h-px bg-black/[0.08] dark:bg-white/[0.08] my-3 mx-2" />
                             )}
                         </div>
                     ))}
                 </nav>
 
                 {/* Footer Brand */}
-                <div className="py-5 px-4 border-t border-white/10 shrink-0 flex flex-col items-center justify-center gap-1.5 w-full overflow-hidden">
-                    <a 
-                        href="https://www.getapp.ro" 
-                        target="_blank" 
-                        rel="noreferrer" 
-                        className={`transition-opacity hover:opacity-100 flex items-center justify-center w-full ${sidebarOpen ? 'ml-7' : 'ml-0'}`}
+                <div className="py-3 px-3 border-t border-black/[0.06] dark:border-white/[0.1] shrink-0 flex flex-col items-center justify-center gap-1.5 w-full overflow-hidden">
+                    <a
+                        href="https://www.getapp.ro"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-center bg-slate-900/90 dark:bg-white/[0.07] rounded-xl px-3 py-2 shadow-sm hover:opacity-95 transition-opacity"
                         title="Smart Timesheet by GetApp.ro"
                     >
                         {sidebarOpen ? (
-                             <img src="/getapp_smart_timesheet_white.png" alt="GetApp" className="w-[188px] h-auto object-contain opacity-90 hover:opacity-100 transition-opacity" />
+                            <img src="/getapp_smart_timesheet_white.png" alt="GetApp" className="w-[156px] h-auto object-contain" />
                         ) : (
-                             <img src="/getapp_smart_timesheet_icon.png" alt="GetApp Icon" className="w-10 h-10 object-contain opacity-90 hover:opacity-100 transition-opacity scale-110" />
+                            <img src="/getapp_smart_timesheet_icon.png" alt="GetApp Icon" className="w-8 h-8 object-contain" />
                         )}
                     </a>
-                    {sidebarOpen && (
-                        <a 
-                            href="https://www.getapp.ro" 
-                            target="_blank" 
-                            rel="noreferrer" 
-                            className="text-[11.5px] font-bold text-slate-400 hover:text-white transition-colors mt-0.5"
+                    {sidebarOpen ? (
+                        <>
+                            <a
+                                href="https://www.getapp.ro"
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[var(--tenant-accent-text)] transition-colors mt-0.5"
+                            >
+                                www.getapp.ro
+                            </a>
+                            <div className="mt-1 pt-1.5 border-t border-[var(--ui-separator)] w-full text-center">
+                                <p className="text-[10px] font-medium text-[var(--ui-label-tertiary)] tabular-nums leading-tight">
+                                    Build {__APP_VERSION__}
+                                </p>
+                                <p className="text-[10px] text-[var(--ui-label-tertiary)] opacity-85 tabular-nums mt-0.5">
+                                    {__BUILD_DATE__}
+                                </p>
+                            </div>
+                        </>
+                    ) : (
+                        <span
+                            title={`Build ${__APP_VERSION__} · ${__BUILD_DATE__}`}
+                            className="text-[9.5px] font-semibold text-[var(--ui-label-tertiary)] tabular-nums mt-0.5"
                         >
-                            www.getapp.ro
-                        </a>
+                            {__APP_SHORT_VERSION__}
+                        </span>
                     )}
                 </div>
             </aside>
 
-            {/* Main Content Area — dark class on html element handles all dark: variants */}
-            <div className="flex-1 flex flex-col min-w-0 relative">
-                {/* Header Bar */}
-                <header className={`h-20 bg-slate-900 border-b border-white/10 px-6 flex items-center justify-between sticky top-0 z-40 text-white shadow-sm transition-colors shadow-slate-900/10`}>
-                    <div className="flex items-center gap-4">
-                         <span className={`font-bold text-lg hidden sm:block tracking-tight text-white/90`}>{t('admin.admin_system')}</span>
-                    </div>
-
-                    <div className="flex items-center gap-5">
+            {/* Right Stage: Single Full-Width Liquid Glass Header Aligned 1:1 with Sidebar Header (no title in header) */}
+            <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden md:gap-3">
+                <header className="ui-glass-toolbar shrink-0 z-40 h-16 md:h-20 md:rounded-[22px] border-b md:border border-black/[0.07] dark:border-white/15 pl-6 pr-3 sm:px-5 flex items-center justify-end text-slate-900 dark:text-slate-100">
+                    <div className="flex items-center gap-2 sm:gap-3 w-fit max-w-full ml-auto">
                         {/* Language Selector */}
-                        <LanguageSelector variant="dark" />
+                        <LanguageSelector variant={darkMode ? 'dark' : 'light'} />
 
-                        <div className="w-[1px] h-5 bg-white/20"></div>
+                        <div className="hidden min-[380px]:block w-[1px] h-5 bg-black/10 dark:bg-white/15" aria-hidden="true"></div>
 
                         {/* Theme Toggle Button & Notifications */}
-                        <div className="flex items-center gap-2">
-                           {/* Compact icon-only theme toggle */}
-                           <button
-                               onClick={() => setDarkMode(!darkMode)}
-                               title={darkMode ? t('admin.light_mode') : t('admin.dark_mode')}
-                               className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all duration-200"
-                           >
-                               {darkMode
-                                   ? <Moon className="w-4 h-4 text-blue-300" />
-                                   : <Sun className="w-4 h-4 text-amber-400" />
-                               }
-                           </button>
-                           <button onClick={() => navigate('/admin/complaints')} className={`p-2.5 rounded-full transition-colors relative text-slate-300 hover:text-white hover:bg-white/10`} title="Sesizări Noi">
-                               <MessageSquareWarning className="w-5 h-5" />
-                               {openComplaintsCount > 0 && (
-                                   <span className="absolute top-0 right-0 min-w-[16px] h-4 px-1 flex items-center justify-center bg-orange-500 text-white text-[9px] font-bold rounded-full border-2 border-slate-900">
-                                       {openComplaintsCount > 99 ? '99+' : openComplaintsCount}
-                                   </span>
-                               )}
-                           </button>
-                           <button className={`p-2.5 rounded-full transition-colors relative text-slate-300 hover:text-white hover:bg-white/10`} onClick={() => navigate('/admin/notifications')}>
-                               <Bell className="w-5 h-5" />
-                               {unreadCount > 0 && (
-                                   <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-slate-900"></span>
-                               )}
-                           </button>
+                        <div className="flex items-center gap-1 sm:gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => setDarkMode(!darkMode)}
+                                aria-label={darkMode ? t('admin.light_mode') : t('admin.dark_mode')}
+                                aria-pressed={darkMode}
+                                title={darkMode ? t('admin.light_mode') : t('admin.dark_mode')}
+                                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors"
+                            >
+                                {darkMode
+                                    ? <Moon className="w-[18px] h-[18px] tenant-text" aria-hidden="true" />
+                                    : <Sun className="w-[18px] h-[18px] text-amber-500" aria-hidden="true" />
+                                }
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => navigate('/admin/complaints')}
+                                aria-label={openComplaintsCount > 0 ? `Sesizări noi (${openComplaintsCount})` : 'Sesizări noi'}
+                                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors relative text-slate-700 dark:text-slate-200 hover:bg-black/[0.06] dark:hover:bg-white/[0.1]"
+                                title="Sesizări Noi"
+                            >
+                                <MessageSquareWarning className="w-[18px] h-[18px]" aria-hidden="true" />
+                                {openComplaintsCount > 0 && (
+                                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 flex items-center justify-center bg-orange-500 text-white text-[9px] font-bold rounded-full ring-2 ring-white dark:ring-[#1c1c1e] tabular-nums">
+                                        {openComplaintsCount > 99 ? '99+' : openComplaintsCount}
+                                    </span>
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                aria-label={unreadCount > 0 ? `Notificări necitite (${unreadCount})` : 'Notificări'}
+                                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors relative text-slate-700 dark:text-slate-200 hover:bg-black/[0.06] dark:hover:bg-white/[0.1]"
+                                onClick={() => navigate('/admin/notifications')}
+                            >
+                                <Bell className="w-[18px] h-[18px]" aria-hidden="true" />
+                                {unreadCount > 0 && (
+                                    <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white dark:ring-[#1c1c1e]" aria-hidden="true"></span>
+                                )}
+                            </button>
                         </div>
-                        
-                        <div className="w-[1px] h-8 bg-white/20"></div>
+
+                        <div className="hidden min-[380px]:block w-[1px] h-6 bg-black/10 dark:bg-white/15" aria-hidden="true"></div>
 
                         {/* User Profile */}
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2.5 pl-0.5">
                             <div className="text-right hidden sm:block">
-                                <p className="text-sm font-bold leading-none">{admin?.full_name}</p>
-                                <button onClick={handleLogout} className="text-xs text-red-400 hover:text-red-300 font-medium flex items-center justify-end w-full gap-1 mt-1 cursor-pointer hover:underline group">
-                                    <LogOut className="w-3 h-3 group-hover:-translate-x-0.5 transition-transform"/> {t('admin.logout')}
+                                <p className="text-[13px] font-semibold leading-none text-slate-900 dark:text-white">{admin?.full_name}</p>
+                                <button type="button" onClick={handleLogout} className="text-[11px] text-red-600 dark:text-red-400 hover:text-red-700 font-medium flex items-center justify-end w-full gap-1 mt-1 cursor-pointer hover:underline group">
+                                    <LogOut className="w-3 h-3 group-hover:-translate-x-0.5 transition-transform" aria-hidden="true" /> {t('admin.logout')}
                                 </button>
                             </div>
                             {admin?.avatar_path ? (
-                                <img 
+                                <img
                                     src={admin.avatar_path.startsWith('http') ? admin.avatar_path : `${API_BASE}${admin.avatar_path}`}
                                     alt={admin.full_name}
-                                    className="w-9 h-11 rounded-2xl object-cover object-[center_20%] ring-2 ring-white/20 shadow-md hover:ring-blue-400/50 transition-all cursor-pointer hover:scale-105"
+                                    className="w-9 h-9 rounded-full object-cover object-[center_20%] ring-2 ring-black/10 dark:ring-white/20 shadow-sm cursor-pointer hover:scale-105 transition-transform"
                                     onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }}
                                 />
                             ) : null}
-                            <div className={`w-9 h-11 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl items-center justify-center font-bold text-white shadow-md cursor-pointer hover:shadow-lg transition-all border-2 border-white/20 ${admin?.avatar_path ? 'hidden' : 'flex'}`}>
+                            <div
+                                style={{ background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)' }}
+                                className={`w-9 h-9 rounded-full items-center justify-center font-bold text-sm shadow-sm cursor-pointer border border-white/40 ${admin?.avatar_path ? 'hidden' : 'flex'}`}
+                            >
                                 {admin?.full_name?.charAt(0)}
                             </div>
                         </div>
                     </div>
                 </header>
 
-                {/* Main View Outlet */}
-                <main className={`flex-1 overflow-auto relative p-4 custom-scrollbar transition-colors ${darkMode ? 'bg-slate-950' : 'bg-slate-50'}`}>
-                    <Outlet />
+                <main className="flex-1 overflow-y-auto overflow-x-hidden relative custom-scrollbar">
+                    <div className="relative px-2 sm:px-4 pb-6 pt-1">
+                        <Outlet />
+                    </div>
                 </main>
             </div>
 
             {/* Birthday Popup */}
             {showBirthdayPopup && birthdayUsers.length > 0 && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowBirthdayPopup(false)}></div>
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md relative z-10 overflow-hidden animate-in zoom-in-95 duration-300">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overscroll-contain">
+                    <div className="absolute inset-0 bg-slate-950/35 backdrop-blur-md" onClick={() => setShowBirthdayPopup(false)}></div>
+                    <div role="dialog" aria-modal="true" className="apple-sheet w-full max-w-md relative z-10 overflow-hidden motion-safe:animate-in motion-safe:zoom-in-95 duration-300">
                         <div className="bg-gradient-to-r from-pink-500 to-rose-500 p-6 text-center">
                             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3 backdrop-blur-md">
-                                <span className="text-3xl">🎂</span>
+                                <span className="text-3xl"></span>
                             </div>
                             <h3 className="text-2xl font-bold text-white mb-1">La mulți ani!</h3>
                             <p className="text-pink-100 text-sm">Astăzi își serbează ziua de naștere:</p>
@@ -447,7 +491,7 @@ export default function AdminDashboard() {
                                     </div>
                                 </div>
                             ))}
-                            <button 
+                            <button
                                 onClick={() => setShowBirthdayPopup(false)}
                                 className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl transition-colors mt-2"
                             >

@@ -182,20 +182,23 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
             {/* Main Calendar Area */}
             <div className="flex-1 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
                 {/* Calendar Header */}
-                <div className="bg-blue-600 text-white px-6 h-[72px] flex justify-between items-center rounded-t-3xl border-b border-blue-700 shrink-0">
+                <div
+                    style={{ background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)' }}
+                    className="px-6 h-[72px] flex justify-between items-center rounded-t-3xl border-b border-black/10 shrink-0"
+                >
                     <div className="flex items-center gap-3">
-                        <CalendarIcon className="w-6 h-6" />
+                        <CalendarIcon className="w-6 h-6" aria-hidden="true" />
                         <h2 className="text-xl font-bold">{monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}</h2>
                     </div>
-                    <div className="flex items-center bg-white/10 rounded-2xl overflow-hidden text-white shadow-sm border border-white/20">
-                        <button onClick={prevWeek} className="px-3 py-1.5 hover:bg-white/20 border-r border-white/20 transition-colors">
-                            <ChevronLeft className="w-5 h-5" />
+                    <div className="flex items-center bg-black/15 rounded-2xl overflow-hidden shadow-sm border border-white/20">
+                        <button type="button" aria-label="Săptămâna anterioară" onClick={prevWeek} className="px-3 py-1.5 hover:bg-white/20 border-r border-white/20 transition-colors">
+                            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                         </button>
-                        <button onClick={goToCurrentWeek} className="px-4 py-1.5 font-medium hover:bg-white/20 text-sm transition-colors">
+                        <button type="button" onClick={goToCurrentWeek} className="px-4 py-1.5 font-medium hover:bg-white/20 text-sm transition-colors">
                             Săpt. curentă
                         </button>
-                        <button onClick={nextWeek} className="px-3 py-1.5 hover:bg-white/20 border-l border-white/20 transition-colors">
-                            <ChevronRight className="w-5 h-5" />
+                        <button type="button" aria-label="Săptămâna următoare" onClick={nextWeek} className="px-3 py-1.5 hover:bg-white/20 border-l border-white/20 transition-colors">
+                            <ChevronRight className="w-5 h-5" aria-hidden="true" />
                         </button>
                     </div>
                 </div>
@@ -207,9 +210,9 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
                         const isToday = new Date().toDateString() === date.toDateString();
                         return (
                             <div key={i} className={`flex flex-col items-center justify-center border-r border-slate-200 dark:border-slate-700 last:border-0 ${
-                                isToday ? 'bg-blue-50/50 dark:bg-blue-900/20' : ''
+                                isToday ? 'tenant-soft' : ''
                             }`}>
-                                <span className={`text-[10px] font-bold uppercase tracking-wider ${isToday ? 'text-blue-500' : 'text-slate-500'}`}>{header.name}</span>
+                                <span className={`text-[10px] font-bold uppercase tracking-wider ${isToday ? 'tenant-text' : 'text-slate-500'}`}>{header.name}</span>
                                 <span className={`text-lg font-black mt-0.5 ${
                                     isToday ? 'text-blue-600 dark:text-blue-400' : 'text-slate-800 dark:text-slate-200'
                                 }`}>{header.num}</span>

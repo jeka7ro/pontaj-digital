@@ -78,11 +78,14 @@ export default function LanguageSelector({ variant = 'dark' }) {
     return (
         <div className="relative" ref={dropdownRef}>
             <button
+                type="button"
                 onClick={() => setIsOpen(!isOpen)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border transition-all ${
-                    isDark 
-                        ? 'border-slate-700/50 hover:bg-slate-800 text-slate-300' 
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                aria-label="Selecteaza limba"
+                aria-expanded={isOpen}
+                className={`flex items-center gap-1.5 px-2.5 h-8 rounded-full border transition-colors ${
+                    isDark
+                        ? 'border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.1] text-slate-200'
+                        : 'border-black/[0.08] bg-black/[0.03] hover:bg-black/[0.06] text-slate-700'
                 }`}
                 style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em' }}
             >
@@ -92,21 +95,19 @@ export default function LanguageSelector({ variant = 'dark' }) {
             </button>
 
             {isOpen && (
-                <div className={`absolute right-0 mt-2 w-32 py-1 rounded-xl shadow-lg border backdrop-blur-xl z-50 ${
-                    isDark 
-                        ? 'bg-slate-900/90 border-slate-800' 
-                        : 'bg-white/90 border-slate-200'
-                }`}>
+                <div className="ui-glass-popover absolute right-0 mt-2 w-32 py-1 rounded-2xl z-50">
                     {LANGUAGES.map((lang) => {
                         const active = currentLangCode === lang.code
                         return (
                             <button
+                                type="button"
                                 key={lang.code}
                                 onClick={() => change(lang.code)}
+                                style={active ? { backgroundColor: 'var(--tenant-accent-soft)', color: 'var(--tenant-accent-text)' } : undefined}
                                 className={`w-full flex items-center gap-2.5 px-3 py-2 text-[12px] font-semibold transition-colors ${
-                                    active 
-                                        ? (isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600')
-                                        : (isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-50')
+                                    active
+                                        ? ''
+                                        : 'text-slate-700 dark:text-slate-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
                                 }`}
                             >
                                 <lang.Flag />

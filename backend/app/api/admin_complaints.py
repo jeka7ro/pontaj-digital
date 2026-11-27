@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
@@ -52,7 +52,10 @@ def list_complaints(
 ):
     """Lista tuturor sesizarilor organizatiei"""
     check_complaint_permission(current_admin)
-    q = db.query(Complaint).filter(Complaint.organization_id == current_admin.organization_id)
+    q = db.query(Complaint).options(
+        joinedload(Complaint.user),
+        joinedload(Complaint.responder),
+    ).filter(Complaint.organization_id == current_admin.organization_id)
     if status_filter and status_filter != "all":
         q = q.filter(Complaint.status == status_filter)
     complaints = q.order_by(Complaint.created_at.desc()).all()

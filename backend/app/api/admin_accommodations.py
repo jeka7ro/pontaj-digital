@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from pydantic import BaseModel
 from typing import Optional
 from datetime import date, datetime
@@ -61,7 +61,9 @@ def list_accommodations(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin),
 ):
-    accs = db.query(Accommodation).filter(
+    accs = db.query(Accommodation).options(
+        selectinload(Accommodation.assignments)
+    ).filter(
         Accommodation.organization_id == current_admin.organization_id
     ).order_by(Accommodation.name).all()
     return [accommodation_to_dict(a) for a in accs]

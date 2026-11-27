@@ -59,8 +59,8 @@ export default function AvatarCropModal({ imageFile, onCancel, onSave }) {
             <div className="bg-slate-900 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-white/10">
                 <div className="p-4 border-b border-white/10 flex items-center justify-between">
                     <h3 className="text-lg font-bold text-white">Încadrare Poză Profil</h3>
-                    <button onClick={onCancel} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-                        <X className="w-5 h-5 text-slate-300" />
+                    <button type="button" aria-label="Închide" onClick={onCancel} className="p-2 hover:bg-white/10 rounded-full transition-colors">
+                        <X className="w-5 h-5 text-slate-300" aria-hidden="true" />
                     </button>
                 </div>
                 

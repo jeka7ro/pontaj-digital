@@ -12,6 +12,7 @@ L.Icon.Default.mergeOptions({
 import { useAdminStore } from '../../store/adminStore'
 import useViewPreferencesStore from '../../store/viewPreferencesStore'
 import api from '../../lib/api'
+import SearchableSelect from '../../components/SearchableSelect'
 import {
     Building2, Plus, Search, Edit2, MapPin, Calendar, CheckCircle,
     Clock, XCircle, Zap, Hash, Loader2, Camera, X, Save, Trash2
@@ -436,17 +437,9 @@ export default function SitesManagement() {
 
     return (
         <div className="p-4 space-y-6 max-w-7xl mx-auto">
-            <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
-                <div>
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
-                        <div className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
-                            <Building2 className="w-5 h-5" />
-                        </div>
-                        Gestionare Șantiere
-                    </h1>
-                </div>
+            <div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gestionare Șantiere</h1>
             </div>
-
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
                 <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700/50">
                     <div className="relative group flex items-center w-full sm:w-auto">
@@ -628,7 +621,7 @@ export default function SitesManagement() {
                                         Client: {site.client_name}
                                     </p>
                                 )}
-                                <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-full p-3">
+                                <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-3.5">
                                     <div className="flex items-center justify-between">
                                         <span className="flex items-center gap-1 text-amber-700 font-semibold">
                                             <Zap className="w-5 h-5" />
@@ -802,17 +795,17 @@ export default function SitesManagement() {
                                     </div>
 
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Client</label>
-                                        <select
+                                        <label htmlFor="site-client-select" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Client</label>
+                                        <SearchableSelect
+                                            id="site-client-select"
                                             value={formData.client_id}
-                                            onChange={e => setFormData({ ...formData, client_id: e.target.value })}
-                                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
-                                        >
-                                            <option value="">-- Fără client asociat --</option>
-                                            {clients.map(c => (
-                                                <option key={c.id} value={c.id}>{c.name}</option>
-                                            ))}
-                                        </select>
+                                            onChange={(val) => setFormData({ ...formData, client_id: val })}
+                                            placeholder="-- Fără client asociat --"
+                                            emptyLabel="-- Fără client asociat --"
+                                            searchPlaceholder="Caută client..."
+                                            triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                            options={clients.map(c => ({ value: c.id, label: c.name }))}
+                                        />
                                     </div>
 
                                     <div>
@@ -982,21 +975,27 @@ export default function SitesManagement() {
 
             {/* Photo Modal */}
             {showPhotoModal && selectedSite && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200/50 dark:border-slate-800/50" onClick={e => e.stopPropagation()}>
-                        <div className="bg-gradient-to-r from-blue-600 to-blue-700 p-6 flex items-center justify-between text-white shrink-0">
-                            <div>
-                                <h2 className="text-xl font-bold flex items-center gap-2">
-                                    <Camera className="w-6 h-6" />
-                                    {selectedSite.name}
-                                </h2>
-                                <p className="text-white/80 mt-1 ml-8 text-sm">Fotografii șantier</p>
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain">
+                    <div className="ui-sheet max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col overscroll-contain" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-5 sm:p-6 flex items-center justify-between shrink-0">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl tenant-soft tenant-text flex items-center justify-center shrink-0">
+                                    <Camera className="w-5 h-5" aria-hidden="true" />
+                                </div>
+                                <div className="min-w-0">
+                                    <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white truncate">
+                                        {selectedSite.name}
+                                    </h2>
+                                    <p className="text-slate-500 dark:text-slate-400 text-sm">Fotografii șantier</p>
+                                </div>
                             </div>
                             <button
+                                type="button"
+                                aria-label="Închide"
                                 onClick={() => setShowPhotoModal(false)}
-                                className="text-white/80 hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors"
+                                className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors"
                             >
-                                <X className="w-6 h-6" />
+                                <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
 
@@ -1028,15 +1027,16 @@ function StatCard({ label, value, icon: Icon, color, isActive, onClick }) {
     return (
         <div 
             onClick={onClick}
-            className={`bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 shadow-md ${isActive ? 'border-blue-500 ring-4 ring-blue-500/20 shadow-lg transform -translate-y-1' : ''} rounded-2xl p-6 hover:shadow-lg transition-all duration-300 ${onClick ? 'cursor-pointer hover:-translate-y-1' : ''}`}
+            style={isActive ? { boxShadow: '0 0 0 2px var(--tenant-accent), var(--ui-card-shadow)' } : undefined}
+            className={`ui-card p-5 transition-all duration-200 hover:shadow-md ${isActive ? 'shadow-md -translate-y-0.5' : ''} ${onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''}`}
         >
             <div className="flex items-center gap-4">
-                <div className={`p-4 bg-gradient-to-br ${color} rounded-2xl shadow-inner`}>
-                    <Icon className="w-6 h-6 text-white" />
+                <div className={`p-3.5 bg-gradient-to-br ${color} rounded-2xl shadow-sm`}>
+                    <Icon className="w-6 h-6 text-white" aria-hidden="true" />
                 </div>
-                <div>
-                    <p className="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">{value}</p>
-                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-1">{label}</p>
+                <div className="min-w-0">
+                    <p className="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tracking-tight tabular-nums">{value}</p>
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-0.5 truncate">{label}</p>
                 </div>
             </div>
         </div>

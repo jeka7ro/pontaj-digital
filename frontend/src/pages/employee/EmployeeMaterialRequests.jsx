@@ -46,7 +46,7 @@ export default function EmployeeMaterialRequests() {
                 
                 const hasNew = currentDelivered.some(id => !prevDelivered.includes(id));
                 if (hasNew && 'Notification' in window && Notification.permission === 'granted') {
-                    new Notification('📦 Semnătură Digitală Necesară', {
+                    new Notification('Semnătură Digitală Necesară', {
                         body: 'Administratorul ți-a predat materiale noi. Intră în aplicație pentru a confirma primirea!',
                         icon: '/vite.svg'
                     });
@@ -188,25 +188,30 @@ export default function EmployeeMaterialRequests() {
     }, {})
 
     return (
-        <div className="bg-gradient-to-br from-slate-50 to-orange-50/30">
+        <div className="min-h-full apple-canvas-ambient">
             {/* Header */}
-            <div className="bg-gradient-to-r from-amber-500 to-orange-600 text-white p-4 shadow-lg sticky top-0 z-10">
+            <div className="apple-glass sticky top-0 z-20 p-3.5 border-b border-black/[0.06]">
                 <div className="flex items-center justify-between max-w-md mx-auto">
-                    <div className="flex items-center gap-3">
-                        <button onClick={() => navigate('/')} className="p-2 hover:bg-white/20 rounded-full transition-colors">
-                            <ChevronLeft className="w-5 h-5" />
+                    <div className="flex items-center gap-2.5">
+                        <button type="button" aria-label="Înapoi" onClick={() => navigate('/')} className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-black/[0.05] text-slate-700 rounded-full transition-colors">
+                            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                         </button>
                         <div className="flex items-center gap-2">
-                            <PackageSearch className="w-5 h-5 text-white/80" />
-                            <h1 className="font-bold text-lg">Necesar Materiale</h1>
+                            <div className="w-8 h-8 rounded-xl bg-orange-500/12 text-orange-600 flex items-center justify-center">
+                                <PackageSearch className="w-4 h-4" aria-hidden="true" />
+                            </div>
+                            <h1 className="font-bold text-lg text-slate-900">Necesar Materiale</h1>
                         </div>
                     </div>
                     <button
+                        type="button"
+                        aria-label="Cerere nouă"
                         onClick={() => setShowForm(!showForm)}
-                        className="p-2 hover:bg-white/20 rounded-full transition-colors"
+                        style={{ background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)' }}
+                        className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full shadow-sm transition-all active:scale-95"
                         title="Cerere nouă"
                     >
-                        <Plus className="w-5 h-5" />
+                        <Plus className="w-5 h-5" aria-hidden="true" />
                     </button>
                 </div>
             </div>

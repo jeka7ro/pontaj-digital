@@ -125,18 +125,10 @@ export default function ClientsManagement() {
     }
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                    <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl">
-                        <Briefcase className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Clienți</h1>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">Gestionează companiile pentru care lucrezi</p>
-                    </div>
-                </div>
+        <div className="p-4 sm:p-6 lg:p-8 space-y-5 max-w-7xl mx-auto">
+            <div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Clienți</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Gestionează companiile pentru care lucrezi</p>
             </div>
 
             {/* Main Content Wrapper */}
@@ -303,8 +295,8 @@ export default function ClientsManagement() {
                                 <Briefcase className="w-5 h-5 text-slate-500" />
                                 {editingClient ? 'Editează Client' : 'Adaugă Client Nou'}
                             </h2>
-                            <button onClick={handleCloseModal} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                                <X className="w-5 h-5" />
+                            <button type="button" aria-label="Închide" onClick={handleCloseModal} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
                         

@@ -259,29 +259,29 @@ export default function SiteManagerPanel() {
                             {lastRefresh.toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' })}
                         </span>
                     )}
-                    <button onClick={fetchTeams} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
-                        <RefreshCw className="w-4 h-4 text-slate-600" />
+                    <button type="button" aria-label="Reîmprospătează echipele" onClick={fetchTeams} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                        <RefreshCw className="w-4 h-4 text-slate-600" aria-hidden="true" />
                     </button>
                 </div>
             </div>
 
             {/* KPI Summary */}
-            <div className="grid grid-cols-4 gap-2">
-                <div className="bg-gradient-to-br from-green-400 to-green-500 rounded-xl p-3 text-white text-center">
-                    <div className="text-xl font-bold">{activeWorkers.length}</div>
-                    <div className="text-[10px] opacity-80">{t('timesheets.kpi.active_now')}</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="apple-card p-3 text-center">
+                    <div className="text-xl font-bold text-emerald-600 tabular-nums">{activeWorkers.length}</div>
+                    <div className="text-[11px] font-medium text-slate-500 mt-0.5">{t('timesheets.kpi.active_now')}</div>
                 </div>
-                <div className="bg-gradient-to-br from-orange-400 to-orange-500 rounded-xl p-3 text-white text-center">
-                    <div className="text-xl font-bold">{breakWorkers.length}</div>
-                    <div className="text-[10px] opacity-80">{t('timesheets.kpi.on_break')}</div>
+                <div className="apple-card p-3 text-center">
+                    <div className="text-xl font-bold text-orange-600 tabular-nums">{breakWorkers.length}</div>
+                    <div className="text-[11px] font-medium text-slate-500 mt-0.5">{t('timesheets.kpi.on_break')}</div>
                 </div>
-                <div className="bg-gradient-to-br from-slate-400 to-slate-500 rounded-xl p-3 text-white text-center">
-                    <div className="text-xl font-bold">{finishedWorkers.length}</div>
-                    <div className="text-[10px] opacity-80">{t('timesheets.kpi.finished')}</div>
+                <div className="apple-card p-3 text-center">
+                    <div className="text-xl font-bold text-slate-700 tabular-nums">{finishedWorkers.length}</div>
+                    <div className="text-[11px] font-medium text-slate-500 mt-0.5">{t('timesheets.kpi.finished')}</div>
                 </div>
-                <div className="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl p-3 text-white text-center">
-                    <div className="text-xl font-bold">{formatHours(totalHours)}</div>
-                    <div className="text-[10px] opacity-80">{t('timesheets.kpi.hours_worked')}</div>
+                <div className="ui-card p-3 text-center">
+                    <div className="text-xl font-bold tenant-text tabular-nums">{formatHours(totalHours)}</div>
+                    <div className="text-[11px] font-medium text-slate-500 mt-0.5">{t('timesheets.kpi.hours_worked')}</div>
                 </div>
             </div>
 
@@ -309,9 +309,10 @@ export default function SiteManagerPanel() {
                                 className="hidden"
                             />
                             <button
+                                type="button"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={uploading}
-                                className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-xl text-xs font-semibold hover:from-blue-600 hover:to-indigo-700 transition-all shadow-sm disabled:opacity-50"
+                                className="ui-btn-primary text-xs font-semibold rounded-xl disabled:opacity-50"
                             >
                                 {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                                 {uploading ? t('common.loading') : t('common.add_photo')}
@@ -414,7 +415,10 @@ export default function SiteManagerPanel() {
                                 className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors"
                             >
                                 <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-sm">
+                                    <div
+                                        style={{ background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)' }}
+                                        className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm"
+                                    >
                                         {team.name.charAt(0)}
                                     </div>
                                     <div className="text-left">
@@ -432,13 +436,11 @@ export default function SiteManagerPanel() {
                                     )}
                                     {teamBreak > 0 && (
                                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-orange-700">
-                                            {teamBreak} ☕
-                                        </span>
+                                            {teamBreak} </span>
                                     )}
                                     {teamFinished > 0 && (
                                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
-                                            {teamFinished} ✓
-                                        </span>
+                                            {teamFinished} </span>
                                     )}
                                     {isExpanded ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
                                 </div>

@@ -85,20 +85,38 @@ def get_all_leaves(
         query = query.filter(LeaveRequest.user_id == user_id)
 
     leaves = query.order_by(LeaveRequest.start_date.desc()).all()
-    
+    if not leaves:
+        return []
+
+    user_ids = list({leave.user_id for leave in leaves if leave.user_id})
+    users_dict = {
+        u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()
+    } if user_ids else {}
+
+    role_ids = {u.role_id for u in users_dict.values() if u.role_id}
+    roles_dict = {
+        r.id: r for r in db.query(Role).filter(Role.id.in_(role_ids)).all()
+    } if role_ids else {}
+
+    team_members = db.query(TeamMember).filter(TeamMember.user_id.in_(user_ids)).all() if user_ids else []
+    team_ids = list({tm.team_id for tm in team_members if tm.team_id})
+    teams_dict = {
+        t.id: t for t in db.query(Team).filter(Team.id.in_(team_ids)).all()
+    } if team_ids else {}
+    team_name_by_user = {}
+    for tm in team_members:
+        if tm.user_id not in team_name_by_user:
+            team = teams_dict.get(tm.team_id)
+            if team:
+                team_name_by_user[tm.user_id] = team.name
+
     result = []
     for leave in leaves:
-        user = db.query(User).filter(User.id == leave.user_id).first()
+        user = users_dict.get(leave.user_id)
         if user:
-            role = db.query(Role).filter(Role.id == user.role_id).first()
+            role = roles_dict.get(user.role_id)
             role_name = role.name if role else "Necunoscut"
-            
-            team_member = db.query(TeamMember).filter(TeamMember.user_id == user.id).first()
-            team_name = "Fără echipă"
-            if team_member:
-                team = db.query(Team).filter(Team.id == team_member.team_id).first()
-                if team:
-                    team_name = team.name
+            team_name = team_name_by_user.get(user.id, "Fără echipă")
 
             result.append({
                 "id": leave.id,

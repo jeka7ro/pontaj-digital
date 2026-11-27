@@ -9,6 +9,7 @@ import ViewToggle from '../../components/ViewToggle'
 import Pagination from '../../components/Pagination'
 import AvatarCropModal from '../../components/AvatarCropModal'
 import EmployeeDetailView from '../../components/EmployeeDetailView'
+import SearchableSelect from '../../components/SearchableSelect'
 
 import { useUIStore } from '../../store/uiStore'
 
@@ -557,18 +558,10 @@ export default function EmployeesManagement() {
     }
 
     return (
-        <div className="p-4 space-y-6 max-w-7xl mx-auto">
-            {/* Header */}
-            <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
-                <div>
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
-                        <div className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
-                            <Users className="w-5 h-5" />
-                        </div>
-                        Gestionare Angajați
-                    </h1>
-                    <p className="text-sm text-slate-500 mt-0.5">Muncitori, șoferi și personal de câmp</p>
-                </div>
+        <div className="p-4 space-y-5 max-w-7xl mx-auto">
+            <div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gestionare Angajați</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Muncitori, șoferi și personal de câmp</p>
             </div>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden rounded-3xl">
@@ -613,17 +606,17 @@ export default function EmployeesManagement() {
                                     <option value="">{t('common.all') || 'Toate'}</option>
                                 </select>
 
-                                <select
-                                    value={roleFilter}
-                                    onChange={(e) => { setRoleFilter(e.target.value); setCurrentPage(PAGE_ID, 1) }}
-                                    className="h-10 pl-4 pr-8 text-sm rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
-                                    style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundPosition: 'right 0.75rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1em 1em' }}
-                                >
-                                    <option value="">Toate Rolurile</option>
-                                    {roles.map(role => (
-                                        <option key={role.id} value={role.id}>{role.name}</option>
-                                    ))}
-                                </select>
+                                <div className="w-44 shrink-0">
+                                    <SearchableSelect
+                                        value={roleFilter}
+                                        onChange={(val) => { setRoleFilter(val); setCurrentPage(PAGE_ID, 1) }}
+                                        placeholder="Toate Rolurile"
+                                        emptyLabel="Toate Rolurile"
+                                        searchPlaceholder="Caută rol..."
+                                        triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                        options={roles.map(role => ({ value: role.id, label: role.name }))}
+                                    />
+                                </div>
 
                                 <ViewToggle
                                     viewMode={preferences.viewMode}
@@ -725,7 +718,7 @@ export default function EmployeesManagement() {
                                     </div>
                                     {editingUser && (
                                         <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <span className="text-white text-[10px]">📷</span>
+                                            <span className="text-white text-[10px]"></span>
                                         </div>
                                     )}
                                     <input
@@ -854,17 +847,18 @@ export default function EmployeesManagement() {
                                 )}
 
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Rol *</label>
-                                    <select
+                                    <label htmlFor="emp-role-select" className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Rol *</label>
+                                    <SearchableSelect
+                                        id="emp-role-select"
+                                        required
                                         value={formData.role_id}
-                                        onChange={e => setFormData({ ...formData, role_id: e.target.value })}
-                                        className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
-                                    >
-                                        <option value="">Selectează rol...</option>
-                                        {roles.filter(r => !['Administrator', 'Super Administrator', 'ADMIN'].includes(r.name)).map(role => (
-                                            <option key={role.id} value={role.id}>{role.name}</option>
-                                        ))}
-                                    </select>
+                                        onChange={(val) => setFormData({ ...formData, role_id: val })}
+                                        placeholder="Selectează rol..."
+                                        emptyLabel="Selectează rol..."
+                                        searchPlaceholder="Caută rol..."
+                                        triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                        options={roles.filter(r => !['Administrator', 'Super Administrator', 'ADMIN'].includes(r.name)).map(role => ({ value: role.id, label: role.name }))}
+                                    />
                                 </div>
 
                                 {roles.find(r => r.id === formData.role_id) && ['Administrator', 'Super Administrator', 'Logistica'].includes(roles.find(r => r.id === formData.role_id)?.name) && (
@@ -1177,17 +1171,17 @@ export default function EmployeesManagement() {
                             </button>
                         </div>
                         <div className="p-6">
-                            <label className="block text-sm font-semibold text-slate-700 mb-2">Selectează Șantierul</label>
-                            <select
+                            <label htmlFor="emp-assign-site" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Selectează Șantierul</label>
+                            <SearchableSelect
+                                id="emp-assign-site"
                                 value={assignSiteId}
-                                onChange={e => setAssignSiteId(e.target.value)}
-                                className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
-                            >
-                                <option value="">Niciun șantier (Anulează atașarea)</option>
-                                {sites.map(site => (
-                                    <option key={site.id} value={site.id}>{site.name}</option>
-                                ))}
-                            </select>
+                                onChange={setAssignSiteId}
+                                placeholder="Niciun șantier (Anulează atașarea)"
+                                emptyLabel="Niciun șantier (Anulează atașarea)"
+                                searchPlaceholder="Caută șantier..."
+                                triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                options={sites.map(site => ({ value: site.id, label: site.name }))}
+                            />
                             <p className="mt-3 text-xs text-slate-500">
                                 Angajatul va fi transferat direct pe acest șantier, ocolind necesitatea asocierii într-o Echipă dedicată.
                             </p>
@@ -1305,7 +1299,7 @@ function UsersTable({ users, onToggleActive, onDelete, onEdit, onResetPin, onVie
                                     </div>
                                     <div>
                                         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 transition-colors">{user.last_name} {user.first_name}</p>
-                                        <p className="text-[11px] font-mono text-slate-400">{user.employee_code}</p>
+                                        <p className="text-[11px] tabular-nums text-slate-400">{user.employee_code}</p>
                                     </div>
                                 </div>
                             </td>
@@ -1410,12 +1404,15 @@ function UsersGrid({ users, onToggleActive, onDelete, onEdit, onResetPin, onView
                                     onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }}
                                 />
                             ) : null}
-                            <div className={`w-12 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl items-center justify-center text-white font-bold text-sm shadow-lg ring-2 ring-white shrink-0 ${user.avatar_path ? 'hidden' : 'flex'}`}>
+                            <div
+                                style={{ background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)' }}
+                                className={`w-12 h-16 rounded-2xl items-center justify-center font-bold text-sm shadow-lg ring-2 ring-white shrink-0 ${user.avatar_path ? 'hidden' : 'flex'}`}
+                            >
                                 {(user.last_name?.charAt(0) || '') + (user.first_name?.charAt(0) || '')}
                             </div>
                             <div>
-                                <h3 className="font-semibold text-slate-900 group-hover:text-blue-700 transition-colors">{user.last_name} {user.first_name}</h3>
-                                <p className="text-xs font-mono text-slate-400">{user.employee_code}</p>
+                                <h3 className="font-semibold text-slate-900 dark:text-white group-hover:text-[var(--tenant-accent-text)] transition-colors">{user.last_name} {user.first_name}</h3>
+                                <p className="text-xs tabular-nums text-slate-400">{user.employee_code}</p>
                             </div>
                         </div>
                         {user.is_active ? (
@@ -1432,7 +1429,7 @@ function UsersGrid({ users, onToggleActive, onDelete, onEdit, onResetPin, onView
                     </div>
 
                     <div className="space-y-2 mb-4" onClick={e => e.stopPropagation()}>
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 border border-blue-100">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tenant-badge border border-[var(--tenant-accent-border)]">
                             {user.role_name}
                         </span>
                         {user.email && (
@@ -1450,20 +1447,20 @@ function UsersGrid({ users, onToggleActive, onDelete, onEdit, onResetPin, onView
                     </div>
 
                     <div className="flex items-center gap-1 pt-4 border-t border-slate-100" onClick={e => e.stopPropagation()}>
-                        <button onClick={() => onView(user)} className="p-2 hover:bg-blue-100 rounded-full transition-colors" title="Vizualizează">
-                            <Eye className="w-4 h-4 text-blue-600" />
+                        <button type="button" aria-label="Vizualizează" onClick={() => onView(user)} className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors" title="Vizualizează">
+                            <Eye className="w-4 h-4 tenant-text" aria-hidden="true" />
                         </button>
-                        <button onClick={() => onToggleActive(user.id, user.is_active)} className="flex-1 px-3 py-2 bg-slate-50 hover:bg-slate-100 rounded-full text-sm font-medium transition-colors border border-slate-200">
+                        <button type="button" onClick={() => onToggleActive(user.id, user.is_active)} className="flex-1 px-3 py-2 bg-slate-50 hover:bg-slate-100 rounded-full text-sm font-medium transition-colors border border-slate-200">
                             {user.is_active ? t('users.deactivate') : t('users.activate')}
                         </button>
-                        <button onClick={() => onResetPin(user.id)} className="p-2 hover:bg-violet-100 rounded-full transition-colors" title="Resetează PIN">
-                            <Key className="w-4 h-4 text-violet-600" />
+                        <button type="button" aria-label="Resetează PIN" onClick={() => onResetPin(user.id)} className="p-2 hover:bg-violet-100 rounded-full transition-colors" title="Resetează PIN">
+                            <Key className="w-4 h-4 text-violet-600" aria-hidden="true" />
                         </button>
-                        <button onClick={() => onEdit(user)} className="p-2 hover:bg-blue-100 rounded-full transition-colors" title="Editează">
-                            <Edit2 className="w-4 h-4 text-blue-600" />
+                        <button type="button" aria-label="Editează" onClick={() => onEdit(user)} className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors" title="Editează">
+                            <Edit2 className="w-4 h-4 tenant-text" aria-hidden="true" />
                         </button>
-                        <button onClick={() => onDelete(user.id)} className="p-2 hover:bg-red-100 rounded-full transition-colors" title="Șterge">
-                            <Trash2 className="w-4 h-4 text-red-500" />
+                        <button type="button" aria-label="Șterge" onClick={() => onDelete(user.id)} className="p-2 hover:bg-red-100 rounded-full transition-colors" title="Șterge">
+                            <Trash2 className="w-4 h-4 text-red-500" aria-hidden="true" />
                         </button>
                     </div>
                 </div>
@@ -1476,15 +1473,16 @@ function StatCard({ label, value, icon: Icon, color, onClick, active }) {
     return (
         <div 
             onClick={onClick}
-            className={`bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 shadow-md ${active ? 'border-blue-500 ring-4 ring-blue-500/20 shadow-lg transform -translate-y-1' : ''} rounded-2xl p-6 hover:shadow-lg transition-all duration-300 ${onClick ? 'cursor-pointer hover:-translate-y-1' : ''}`}
+            style={active ? { boxShadow: '0 0 0 2px var(--tenant-accent), var(--ui-card-shadow)' } : undefined}
+            className={`ui-card p-5 transition-all duration-200 hover:shadow-md ${active ? 'shadow-md -translate-y-0.5' : ''} ${onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''}`}
         >
             <div className="flex items-center gap-4">
-                <div className={`p-4 bg-gradient-to-br ${color} rounded-2xl shadow-inner`}>
-                    <Icon className="w-6 h-6 text-white" />
+                <div className={`p-3.5 bg-gradient-to-br ${color} rounded-2xl shadow-sm`}>
+                    <Icon className="w-6 h-6 text-white" aria-hidden="true" />
                 </div>
-                <div>
-                    <p className="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">{value}</p>
-                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-1">{label}</p>
+                <div className="min-w-0">
+                    <p className="text-2xl sm:text-[26px] font-bold text-slate-900 dark:text-white tracking-tight tabular-nums">{value}</p>
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-0.5 truncate">{label}</p>
                 </div>
             </div>
         </div>

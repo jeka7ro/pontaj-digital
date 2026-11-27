@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from contextlib import asynccontextmanager
@@ -267,8 +268,9 @@ app = FastAPI(
     redirect_slashes=False
 )
 
-# CORS
+# CORS & Compression
 origins = os.getenv("CORS_ORIGINS", "http://localhost:6001").split(",")
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,

@@ -76,6 +76,21 @@ class EquipmentLogCreate(BaseModel):
     notes: Optional[str] = None
 
 
+def _parse_vehicle_docs(raw_docs) -> list:
+    """Safely normalize vehicle documents from JSONB list or legacy JSON string."""
+    if not raw_docs:
+        return []
+    if isinstance(raw_docs, str):
+        try:
+            parsed = json.loads(raw_docs)
+            raw_docs = parsed if isinstance(parsed, list) else []
+        except ValueError:
+            return []
+    if not isinstance(raw_docs, list):
+        return []
+    return [doc for doc in raw_docs if isinstance(doc, dict)]
+
+
 def get_vehicle_with_ids(vehicle: Vehicle, db: Session) -> dict:
     """Build response dict with associated site_ids and user_ids."""
     site_ids = [
@@ -109,7 +124,7 @@ def get_vehicle_with_ids(vehicle: Vehicle, db: Session) -> dict:
         "year": vehicle.year,
         "status": vehicle.status,
         "notes": vehicle.notes,
-        "documents": vehicle.documents,
+        "documents": _parse_vehicle_docs(vehicle.documents),
         "site_ids": site_ids,
         "user_ids": user_ids,
         "total_km": total_km,
@@ -210,7 +225,7 @@ def list_vehicles(
             "year": v.year,
             "status": v.status,
             "notes": v.notes,
-            "documents": v.documents,
+            "documents": _parse_vehicle_docs(v.documents),
             "fuel_receipts": receipts_by_vehicle.get(v.id, []),
             "site_ids": sites_by_vehicle.get(v.id, []),
             "user_ids": users_by_vehicle.get(v.id, []),
@@ -237,33 +252,32 @@ def get_expiring_documents(
     today_str = date.today().isoformat()
     
     for v in vehicles:
-        if v.documents:
-            for doc in v.documents:
-                exp_str = doc.get("expiry_date")
-                if exp_str:
-                    try:
-                        exp = date.fromisoformat(exp_str)
-                        if exp <= threshold_date:
-                            days_left = (exp - date.today()).days
-                            if days_left < 0:
-                                status = 'expired'
-                            elif days_left <= 7:
-                                status = 'critical'
-                            else:
-                                status = 'warning'
-                            alerts.append({
-                                "vehicle_id": v.id,
-                                "vehicle_name": v.name,
-                                "registration": v.registration_number or v.chassis_number or "N/A",
-                                "document_id": doc.get("id"),
-                                "document_name": doc.get("name"),
-                                "url": doc.get("url"),
-                                "expiry_date": exp_str,
-                                "days_left": days_left,
-                                "status": status
-                            })
-                    except ValueError:
-                        pass
+        for doc in _parse_vehicle_docs(v.documents):
+            exp_str = doc.get("expiry_date")
+            if exp_str:
+                try:
+                    exp = date.fromisoformat(exp_str)
+                    if exp <= threshold_date:
+                        days_left = (exp - date.today()).days
+                        if days_left < 0:
+                            status = 'expired'
+                        elif days_left <= 7:
+                            status = 'critical'
+                        else:
+                            status = 'warning'
+                        alerts.append({
+                            "vehicle_id": v.id,
+                            "vehicle_name": v.name,
+                            "registration": v.plate_number or v.chassis_number or "N/A",
+                            "document_id": doc.get("id"),
+                            "document_name": doc.get("name"),
+                            "url": doc.get("url"),
+                            "expiry_date": exp_str,
+                            "days_left": days_left,
+                            "status": status
+                        })
+                except ValueError:
+                    pass
     
     # Sort closest to expiration first
     alerts.sort(key=lambda x: x["days_left"])
@@ -500,7 +514,7 @@ async def upload_vehicle_document(
         
     doc_url = f"/api/{file_path}"
     
-    docs = list(v.documents or [])
+    docs = _parse_vehicle_docs(v.documents)
     new_doc = {
         "id": str(uuid.uuid4()),
         "name": custom_name.strip() if custom_name and custom_name.strip() else file.filename,

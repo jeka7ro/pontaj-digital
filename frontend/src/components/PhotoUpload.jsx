@@ -145,10 +145,12 @@ export default function PhotoUpload({ timesheetId, onUploadSuccess, maxPhotos = 
                             className="w-full h-64 object-cover"
                         />
                         <button
+                            type="button"
+                            aria-label="Elimină fotografia selectată"
                             onClick={handleCancel}
                             className="absolute top-2 right-2 p-2 bg-red-500 hover:bg-red-600 text-white rounded-2xl transition-colors"
                         >
-                            <X className="w-4 h-4" />
+                            <X className="w-4 h-4" aria-hidden="true" />
                         </button>
                     </div>
 

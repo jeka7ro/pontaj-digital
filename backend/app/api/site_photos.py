@@ -119,11 +119,20 @@ def list_site_photos(
     
     total = query.count()
     photos = query.offset((page - 1) * per_page).limit(per_page).all()
-    
+
+    site_ids = list({p.site_id for p in photos if p.site_id})
+    user_ids = list({p.uploaded_by_user_id for p in photos if p.uploaded_by_user_id})
+    sites_dict = {
+        s.id: s for s in db.query(ConstructionSite).filter(ConstructionSite.id.in_(site_ids)).all()
+    } if site_ids else {}
+    users_dict = {
+        u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()
+    } if user_ids else {}
+
     result = []
     for p in photos:
-        site = db.query(ConstructionSite).filter(ConstructionSite.id == p.site_id).first()
-        uploader = db.query(User).filter(User.id == p.uploaded_by_user_id).first()
+        site = sites_dict.get(p.site_id)
+        uploader = users_dict.get(p.uploaded_by_user_id)
         result.append({
             "id": p.id,
             "photo_path": p.photo_path,

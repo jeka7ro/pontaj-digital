@@ -79,7 +79,7 @@ export default function PhotoGallery({ timesheetId, canDelete = false }) {
                     {photos.map((photo) => (
                         <div
                             key={photo.id}
-                            className="group relative aspect-square rounded-full overflow-hidden border border-slate-200 hover:border-blue-400 transition-all cursor-pointer"
+                            className="group relative aspect-square rounded-2xl overflow-hidden border border-slate-200 hover:border-blue-400 transition-all cursor-pointer"
                             onClick={() => setSelectedPhoto(photo)}
                         >
                             <img

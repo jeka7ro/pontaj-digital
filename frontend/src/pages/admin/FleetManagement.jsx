@@ -9,6 +9,7 @@ import VehicleKmTab from '../../components/fleet/VehicleKmTab'
 import VehicleReportsTab from '../../components/fleet/VehicleReportsTab'
 import * as XLSX from 'xlsx'
 import AdminVehicleCleaning from './AdminVehicleCleaning'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const VEHICLE_TYPES = ['car', 'van', 'truck', 'excavator', 'grader', 'compactor', 'pile_driver', 'concrete_mixer', 'tractor_trailer', 'forklift', 'telehandler', 'cherry_picker', 'crane_truck', 'crane', 'pickup_4x4', 'mobile_workshop', 'generator', 'other']
 const VEHICLE_STATUSES = ['active', 'service', 'inactive']
@@ -56,7 +57,7 @@ const MultiSelectDropdown = ({ options, selectedIds, onChange, placeholder, sear
                         </div>
                     </div>
                     <div className="max-h-48 overflow-y-auto p-1 custom-scrollbar">
-                        <label className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full cursor-pointer text-sm font-semibold border-b border-slate-100 dark:border-slate-800 mb-1">
+                        <label className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer text-sm font-semibold border-b border-slate-100 dark:border-slate-800 mb-1">
                             <input type="checkbox" checked={allChecked} onChange={() => {
                                 if (allChecked) onChange(selectedIds.filter(id => !filtered.find(o => o.id === id)))
                                 else onChange([...new Set([...selectedIds, ...filtered.map(o => o.id)])])
@@ -66,7 +67,7 @@ const MultiSelectDropdown = ({ options, selectedIds, onChange, placeholder, sear
                         {filtered.length === 0 ? (
                             <div className="px-3 py-4 text-center text-xs text-slate-400">Nu s-au găsit rezultate.</div>
                         ) : filtered.map(o => (
-                            <label key={o.id} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full cursor-pointer text-sm transition-colors text-slate-700 dark:text-slate-300">
+                            <label key={o.id} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer text-sm transition-colors text-slate-700 dark:text-slate-300">
                                 <input type="checkbox" checked={selectedIds.includes(o.id)} onChange={(e) => {
                                     if (e.target.checked) onChange([...selectedIds, o.id])
                                     else onChange(selectedIds.filter(id => id !== o.id))
@@ -679,18 +680,11 @@ export default function FleetManagement() {
 
     return (
         <div className="p-6 max-w-7xl mx-auto">
-            {/* Page Header */}
-            <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
-                <div>
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
-                        <div className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl">
-                            <CalendarClock className="w-5 h-5" />
-                        </div>
-                        {t('fleet.title')}
-                    </h1>
-                </div>
-
-                {/* Main Tabs */}
+            <div className="mb-5">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{t('fleet.title')}</h1>
+            </div>
+            {/* Main Tabs */}
+            <div className="flex items-center justify-end mb-5">
                 <div className="flex bg-slate-100 dark:bg-slate-800 p-1.5 rounded-full w-fit shadow-inner border border-slate-200 dark:border-slate-700 overflow-x-auto max-w-full">
                     <button
                         onClick={() => setMainTab('cars')}
@@ -1007,21 +1001,22 @@ export default function FleetManagement() {
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                            <label htmlFor="fleet-type-select" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                                                 {t('fleet.type')}
                                             </label>
-                                            <select
+                                            <SearchableSelect
+                                                id="fleet-type-select"
+                                                showEmptyOption={false}
+                                                allowClear={false}
                                                 value={form.type}
-                                                onChange={e => setForm(f => ({ ...f, type: e.target.value }))}
-                                                className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-2xl glass-input text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
-                                            >
-                                                {(categories.length > 0 
-                                                    ? categories.filter(cat => cat.group === (mainTab === 'cars' ? 'car' : 'equipment')).map(cat => ({ name: cat.name, label: cat.name }))
-                                                    : VEHICLE_TYPES.filter(vt => mainTab === 'cars' ? CAR_TYPES.includes(vt) : !CAR_TYPES.includes(vt)).map(vt => ({ name: vt, label: t(`fleet.types.${vt}`) }))
-                                                ).map(cat => (
-                                                    <option key={cat.name} value={cat.name}>{cat.label}</option>
-                                                ))}
-                                            </select>
+                                                onChange={(val) => setForm(f => ({ ...f, type: val }))}
+                                                placeholder={t('fleet.type')}
+                                                searchPlaceholder="Caută tip..."
+                                                options={(categories.length > 0
+                                                    ? categories.filter(cat => cat.group === (mainTab === 'cars' ? 'car' : 'equipment')).map(cat => ({ value: cat.name, label: cat.name }))
+                                                    : VEHICLE_TYPES.filter(vt => mainTab === 'cars' ? CAR_TYPES.includes(vt) : !CAR_TYPES.includes(vt)).map(vt => ({ value: vt, label: t(`fleet.types.${vt}`) }))
+                                                )}
+                                            />
                                         </div>
                                         <div>
                                             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -1144,7 +1139,7 @@ export default function FleetManagement() {
                                                 />
                                                 <div>
                                                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{u.last_name} {u.first_name}</p>
-                                                    <p className="text-xs text-slate-400 font-mono">{u.employee_code} · {u.role_name}</p>
+                                                    <p className="text-xs text-slate-400 tabular-nums">{u.employee_code} · {u.role_name}</p>
                                                 </div>
                                             </label>
                                         ))
@@ -1404,24 +1399,30 @@ export default function FleetManagement() {
                             </div>
                             
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Proiect / Șantier</label>
-                                <select value={logForm.site_id} onChange={e => setLogForm(f => ({ ...f, site_id: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-2xl text-sm outline-none focus:border-blue-400">
-                                    <option value="">-- Neselectat --</option>
-                                    {sites.filter(s => (logEquipment.site_ids || []).includes(s.id)).map(s => (
-                                        <option key={s.id} value={s.id}>{s.name}</option>
-                                    ))}
-                                </select>
+                                <label htmlFor="fleet-log-site" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Proiect / Șantier</label>
+                                <SearchableSelect
+                                    id="fleet-log-site"
+                                    value={logForm.site_id}
+                                    onChange={(val) => setLogForm(f => ({ ...f, site_id: val }))}
+                                    placeholder="-- Neselectat --"
+                                    emptyLabel="-- Neselectat --"
+                                    searchPlaceholder="Caută șantier..."
+                                    options={sites.filter(s => (logEquipment.site_ids || []).includes(s.id)).map(s => ({ value: s.id, label: s.name }))}
+                                />
                                 <div className="text-[11px] text-slate-400 mt-1">Poți selecta doar șantierele la care este alocat pe tab-ul general.</div>
                             </div>
 
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Operator</label>
-                                <select value={logForm.operator_id} onChange={e => setLogForm(f => ({ ...f, operator_id: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-2xl text-sm outline-none focus:border-blue-400">
-                                    <option value="">-- Neselectat --</option>
-                                    {users.filter(u => (logEquipment.user_ids || []).includes(u.id)).map(u => (
-                                        <option key={u.id} value={u.id}>{u.last_name} {u.first_name}</option>
-                                    ))}
-                                </select>
+                                <label htmlFor="fleet-log-operator" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Operator</label>
+                                <SearchableSelect
+                                    id="fleet-log-operator"
+                                    value={logForm.operator_id}
+                                    onChange={(val) => setLogForm(f => ({ ...f, operator_id: val }))}
+                                    placeholder="-- Neselectat --"
+                                    emptyLabel="-- Neselectat --"
+                                    searchPlaceholder="Caută operator..."
+                                    options={users.filter(u => (logEquipment.user_ids || []).includes(u.id)).map(u => ({ value: u.id, label: `${u.last_name} ${u.first_name}` }))}
+                                />
                             </div>
 
                             <label className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-2xl cursor-pointer">

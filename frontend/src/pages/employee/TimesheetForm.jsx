@@ -140,7 +140,7 @@ export default function TimesheetForm() {
             <div className="flex items-center justify-between mb-8">
                 <div>
                     <h1 className="text-3xl font-bold text-slate-900 mb-2">
-                        {isEdit ? `✏️ ${t('timesheets.edit_timesheet')}` : `📝 ${t('timesheets.new_timesheet')}`}
+                        {isEdit ? `${t('timesheets.edit_timesheet')}` : `${t('timesheets.new_timesheet')}`}
                     </h1>
                     <p className="text-slate-600">{t('timesheets.complete_details')}</p>
                 </div>
@@ -262,7 +262,7 @@ export default function TimesheetForm() {
                         ) : (
                             <div className="space-y-4">
                                 {formData.activities.map((activity, index) => (
-                                    <div key={index} className="flex gap-4 items-start p-4 bg-slate-50 rounded-full">
+                                    <div key={index} className="flex gap-4 items-start p-4 bg-slate-50 rounded-2xl border border-slate-200/70">
                                         <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <select
                                                 value={activity.activity_id}

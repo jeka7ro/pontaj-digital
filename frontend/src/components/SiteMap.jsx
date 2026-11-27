@@ -276,13 +276,13 @@ export default function SiteMap({ selectedSiteId, onSiteSelect, workers = [], on
     const sitesNoCoords = sites.filter(s => !s.latitude || !s.longitude)
 
     const containerClass = isFullscreen
-        ? 'fixed inset-0 z-[9999] flex flex-col bg-white dark:bg-slate-900'
-        : 'rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm bg-white dark:bg-slate-900'
+        ? 'fixed inset-0 z-[9999] flex flex-col bg-[var(--ui-surface)] text-[var(--ui-label)]'
+        : 'ui-card relative z-0 isolate overflow-hidden'
 
     return (
         <div className={containerClass}>
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-700 shrink-0">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--ui-separator)] shrink-0">
                 <div className="flex items-center gap-3">
                     <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 tracking-tight">
                         {t('dashboard.map_title')}
@@ -294,28 +294,31 @@ export default function SiteMap({ selectedSiteId, onSiteSelect, workers = [], on
                 <div className="flex items-center gap-3">
                     {selectedSite && (
                         <button
+                            type="button"
                             onClick={handleResetView}
-                            className="text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                            className="text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
                         >
                             {t('common.back')}
                         </button>
                     )}
                     <button
+                        type="button"
                         onClick={toggleFullscreen}
+                        aria-label={isFullscreen ? 'Ieși din fullscreen' : 'Ecran complet'}
                         title={isFullscreen ? 'Ieși din fullscreen (ESC)' : 'Fullscreen'}
-                        className="w-8 h-8 flex items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-blue-600 hover:border-blue-400 transition-colors"
+                        className="w-8 h-8 flex items-center justify-center rounded-full border border-[var(--ui-separator-strong)] text-slate-500 dark:text-slate-300 hover:text-[var(--tenant-accent-text)] hover:border-[var(--tenant-accent)] transition-colors"
                     >
                         {isFullscreen
-                            ? <Minimize2 className="w-4 h-4" />
-                            : <Maximize2 className="w-4 h-4" />
+                            ? <Minimize2 className="w-4 h-4" aria-hidden="true" />
+                            : <Maximize2 className="w-4 h-4" aria-hidden="true" />
                         }
                     </button>
                 </div>
             </div>
 
             {/* Map + panel */}
-            <div className="flex flex-1 min-h-0" style={isFullscreen ? {} : { height: 420 }}>
-                <div className="flex-1 relative">
+            <div className="flex flex-1 min-h-0 relative z-0 isolate" style={isFullscreen ? {} : { height: 420 }}>
+                <div className="flex-1 relative z-0 isolate overflow-hidden">
                     {loading && (
                         <div className="absolute inset-0 flex items-center justify-center bg-slate-100 dark:bg-slate-800 z-10">
                             <span className="text-sm text-slate-400">{t('common.loading')}</span>
@@ -340,7 +343,7 @@ export default function SiteMap({ selectedSiteId, onSiteSelect, workers = [], on
                 </div>
 
                 {selectedSite && (
-                    <div className="w-60 border-l border-slate-200 dark:border-slate-700 p-4 overflow-y-auto bg-white dark:bg-slate-900 shrink-0">
+                    <div className="w-60 border-l border-[var(--ui-separator)] p-4 overflow-y-auto bg-[var(--ui-surface)] shrink-0">
                         <h4 className="font-bold text-slate-900 dark:text-white text-sm mb-3 leading-snug">
                             {selectedSite.name}
                         </h4>
@@ -353,7 +356,7 @@ export default function SiteMap({ selectedSiteId, onSiteSelect, workers = [], on
                             )}
                             <div className="flex justify-between">
                                 <span className="text-slate-400">Muncitori activi</span>
-                                <span className={`font-bold ${selectedSite.active_workers > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`}>
+                                <span className={`font-bold tabular-nums ${selectedSite.active_workers > 0 ? 'tenant-text' : 'text-slate-400'}`}>
                                     {selectedSite.active_workers}
                                 </span>
                             </div>
@@ -396,25 +399,29 @@ export default function SiteMap({ selectedSiteId, onSiteSelect, workers = [], on
             </div>
 
             {/* Footer pills */}
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/30 min-h-[48px] shrink-0">
+            <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-[var(--ui-separator)] bg-[var(--ui-surface-subtle)] min-h-[48px] shrink-0">
                 <button
+                    type="button"
                     onClick={handleResetView}
+                    style={!selectedSite ? { background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)', borderColor: 'transparent' } : undefined}
                     className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                         !selectedSite
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            ? 'font-semibold shadow-sm'
+                            : 'border-[var(--ui-separator-strong)] text-slate-600 dark:text-slate-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.08]'
                     }`}
                 >
                     Toate
                 </button>
                 {sitesWithCoords.map(s => (
                     <button
+                        type="button"
                         key={s.id}
                         onClick={() => handleSitePillClick(s)}
+                        style={selectedSite?.id === s.id ? { background: 'var(--tenant-accent-gradient)', color: 'var(--tenant-accent-fg)', borderColor: 'transparent' } : undefined}
                         className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                             selectedSite?.id === s.id
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                ? 'font-semibold shadow-sm'
+                                : 'border-[var(--ui-separator-strong)] text-slate-600 dark:text-slate-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.08]'
                         }`}
                     >
                         {s.name}

@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx'
 import Pagination from '../../components/Pagination'
 import QRPrintModal from '../../components/QRPrintModal'
 import QRScannerModal from '../../components/QRScannerModal'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const MultiSelectDropdown = ({ options, selectedIds, onChange, placeholder, searchPlaceholder, displayFn }) => {
     const [isOpen, setIsOpen] = useState(false)
@@ -45,7 +46,7 @@ const MultiSelectDropdown = ({ options, selectedIds, onChange, placeholder, sear
                         </div>
                     </div>
                     <div className="max-h-48 overflow-y-auto p-1 custom-scrollbar">
-                        <label className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full cursor-pointer text-sm font-semibold border-b border-slate-100 dark:border-slate-800 mb-1">
+                        <label className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer text-sm font-semibold border-b border-slate-100 dark:border-slate-800 mb-1">
                             <input type="checkbox" checked={allChecked} onChange={() => {
                                 if (allChecked) onChange(selectedIds.filter(id => !filtered.find(o => o.id === id)))
                                 else onChange([...new Set([...selectedIds, ...filtered.map(o => o.id)])])
@@ -55,7 +56,7 @@ const MultiSelectDropdown = ({ options, selectedIds, onChange, placeholder, sear
                         {filtered.length === 0 ? (
                             <div className="px-3 py-4 text-center text-xs text-slate-400">Nu s-au găsit rezultate.</div>
                         ) : filtered.map(o => (
-                            <label key={o.id} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full cursor-pointer text-sm transition-colors">
+                            <label key={o.id} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer text-sm transition-colors">
                                 <input type="checkbox" checked={selectedIds.includes(o.id)} onChange={(e) => {
                                     if (e.target.checked) onChange([...selectedIds, o.id])
                                     else onChange(selectedIds.filter(id => id !== o.id))
@@ -646,7 +647,7 @@ export default function WarehouseManagement() {
                     <span className="font-semibold">{t('warehouse.back_to_warehouse')}</span>
                 </button>
 
-                <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
                     {/* Header of Detail View */}
                     <div className="p-6 border-b border-slate-200 dark:border-slate-700/50 shrink-0 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                         <div>
@@ -843,17 +844,25 @@ export default function WarehouseManagement() {
                                     <div className="flex flex-wrap gap-3 items-end">
                                         <div className="flex-1 min-w-[160px]">
                                             <label className="text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1 block">Muncitor</label>
-                                            <select value={assignUserId} onChange={e => setAssignUserId(e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
-                                                <option value="">— Nimeni (inapoi in magazie) —</option>
-                                                {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-                                            </select>
+                                            <SearchableSelect
+                                                value={assignUserId}
+                                                onChange={setAssignUserId}
+                                                placeholder="— Nimeni (înapoi în magazie) —"
+                                                emptyLabel="— Nimeni (înapoi în magazie) —"
+                                                searchPlaceholder="Caută muncitor..."
+                                                options={users.map(u => ({ value: u.id, label: u.full_name, subLabel: u.employee_code }))}
+                                            />
                                         </div>
                                         <div className="flex-1 min-w-[160px]">
-                                            <label className="text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1 block">Santier</label>
-                                            <select value={assignSiteId} onChange={e => setAssignSiteId(e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
-                                                <option value="">— Alege santier —</option>
-                                                {allSites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                            </select>
+                                            <label className="text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1 block">Șantier</label>
+                                            <SearchableSelect
+                                                value={assignSiteId}
+                                                onChange={setAssignSiteId}
+                                                placeholder="— Alege șantier —"
+                                                emptyLabel="— Alege șantier —"
+                                                searchPlaceholder="Caută șantier..."
+                                                options={allSites.map(s => ({ value: s.id, label: s.name }))}
+                                            />
                                         </div>
                                         <button
                                             onClick={async () => {
@@ -1031,7 +1040,7 @@ export default function WarehouseManagement() {
                                 <div className="flex-1">
                                     <p className="font-bold text-slate-800">{pr.name}</p>
                                     <p className="text-xs text-slate-500 mt-0.5">
-                                        {pr.inventory_code && <span className="font-mono mr-2">{pr.inventory_code}</span>}
+                                        {pr.inventory_code && <span className="tabular-nums mr-2">{pr.inventory_code}</span>}
                                         {pr.model && <span className="mr-2">· {pr.model}</span>}
                                         · Predat de <strong>{pr.returned_by}</strong>
                                         {pr.pending_return_at && (
@@ -1064,14 +1073,8 @@ export default function WarehouseManagement() {
                 </div>
             )}
 
-            {/* Header */}
-            <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-6">
-                <div className="flex items-center gap-3">
-                    <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 rounded-xl">
-                        <Package className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-                    </div>
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-white">Gestiune Depozit</h1>
-                </div>
+            <div className="mb-5">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gestiune Depozit</h1>
             </div>
 
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
@@ -1145,16 +1148,17 @@ export default function WarehouseManagement() {
                             ))}
                         </div>
 
-                        <select 
-                            value={selectedSite}
-                            onChange={(e) => setSelectedSite(e.target.value)}
-                            className="h-10 px-4 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 shrink-0"
-                        >
-                            <option value="">Toate Șantierele</option>
-                            {allSites.map(s => (
-                                <option key={s.id} value={s.id}>{s.name}</option>
-                            ))}
-                        </select>
+                        <div className="w-full sm:w-56 shrink-0">
+                            <SearchableSelect
+                                value={selectedSite}
+                                onChange={setSelectedSite}
+                                placeholder="Toate Șantierele"
+                                emptyLabel="Toate Șantierele"
+                                searchPlaceholder="Caută șantier..."
+                                triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                options={allSites.map(s => ({ value: s.id, label: s.name }))}
+                            />
+                        </div>
                     </div>
                 </div>
                 <div>
@@ -1215,7 +1219,7 @@ export default function WarehouseManagement() {
                                                 {item.inventory_code && (
                                                     <div className="flex items-center gap-1.5">
                                                         {item.model && <span className="text-[11px] text-slate-500 font-medium border-l border-slate-200 dark:border-slate-700 pl-2">Mod: {item.model}</span>}
-                                                        <span className="text-[10px] text-slate-500 font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">{item.inventory_code}</span>
+                                                        <span className="text-[10px] text-slate-500 tabular-nums bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">{item.inventory_code}</span>
                                                         
                                                         {/* Inline Assignment Status */}
                                                         {(item.current_site_id || item.current_holder_id) ? (
@@ -1594,17 +1598,17 @@ export default function WarehouseManagement() {
                                 {txType === 'OUT' && (
                                     <>
                                         <div>
-                                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Șantier (Opțional)</label>
-                                            <select
+                                            <label htmlFor="wh-tx-site-select" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Șantier (Opțional)</label>
+                                            <SearchableSelect
+                                                id="wh-tx-site-select"
                                                 value={txForm.site_id || ''}
-                                                onChange={e => setTxForm({ ...txForm, site_id: e.target.value })}
-                                                className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
-                                            >
-                                                <option value="">Companie General</option>
-                                                {sites.map(s => (
-                                                    <option key={s.id} value={s.id}>{s.name}</option>
-                                                ))}
-                                            </select>
+                                                onChange={(val) => setTxForm({ ...txForm, site_id: val })}
+                                                placeholder="Companie General"
+                                                emptyLabel="Companie General"
+                                                searchPlaceholder="Caută șantier..."
+                                                triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                                options={sites.map(s => ({ value: s.id, label: s.name }))}
+                                            />
                                         </div>
                                         
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

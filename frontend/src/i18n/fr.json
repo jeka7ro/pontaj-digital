@@ -10,7 +10,9 @@
     "teams": "Équipes",
     "settings": "Paramètres",
     "notifications": "Notifications",
-    "fleet": "Parc automobile"
+    "fleet": "Parc automobile",
+    "clients": "Clients",
+    "warehouse": "Entrepôt"
   },
   "common": {
     "save": "Sauvegarder",
@@ -87,7 +89,15 @@
     "optional": "optional",
     "notifications": "Notifications",
     "add_photo": "Add Photo",
-    "save_draft": "Save Draft"
+    "save_draft": "Save Draft",
+    "clear": "Effacer",
+    "create": "Créer",
+    "delete_photo": "Supprimer la photo",
+    "edit_category": "Modifier la catégorie",
+    "error": "Erreur",
+    "errors_list": "Erreurs",
+    "rename": "Renommer",
+    "solution_by": "Une solution numérique par"
   },
   "users": {
     "title": "Gestion des Employés",
@@ -160,7 +170,12 @@
       "message": "Êtes-vous sûr de vouloir supprimer {{count}} employés sélectionnés?"
     },
     "driver": "chauffeur",
-    "drivers": "chauffeurs"
+    "drivers": "chauffeurs",
+    "code": "Code",
+    "date": "Date",
+    "employee": "Employé",
+    "search_name": "Rechercher par nom",
+    "search_name_code": "Rechercher par nom ou code"
   },
   "sites": {
     "title": "Gestion des Chantiers",
@@ -242,7 +257,49 @@
     "delete_vehicle": "Supprimer Véhicule",
     "no_vehicles": "Aucun véhicule trouvé",
     "save_vehicle": "Enregistrer Véhicule",
-    "confirm_delete_vehicle": "Êtes-vous sûr de vouloir supprimer ce véhicule ?"
+    "confirm_delete_vehicle": "Êtes-vous sûr de vouloir supprimer ce véhicule ?",
+    "delete_confirm_msg": "Êtes-vous sûr de vouloir supprimer",
+    "errors": {
+      "delete": "Erreur lors de la suppression du véhicule",
+      "load": "Erreur lors du chargement de la flotte",
+      "save": "Erreur lors de l'enregistrement du véhicule"
+    },
+    "drivers": "Chauffeurs",
+    "drivers_desc": "Cochez les employés (chauffeurs/opérateurs) autorisés à l'utiliser.",
+    "placeholders": {
+      "name": "Ex : Dacia Duster",
+      "notes": "Détails facultatifs...",
+      "plate": "Ex : B 12 ABC"
+    },
+    "plate_number": "Plaque d'immatriculation",
+    "sites_desc": "Cochez les chantiers auxquels ce véhicule ou équipement est affecté.",
+    "statuses": {
+      "active": "Actif",
+      "inactive": "Inactif",
+      "maintenance": "Maintenance",
+      "service": "En entretien"
+    },
+    "type": "Type",
+    "types": {
+      "car": "Voiture",
+      "cherry_picker": "Nacelle élévatrice",
+      "compactor": "Compacteur",
+      "concrete_mixer": "Toupie à béton",
+      "crane": "Grue",
+      "crane_truck": "Camion-grue",
+      "excavator": "Pelleteuse",
+      "forklift": "Chariot élévateur",
+      "generator": "Générateur",
+      "grader": "Niveleuse",
+      "mobile_workshop": "Atelier mobile",
+      "other": "Autres",
+      "pickup_4x4": "Pick-up / 4x4",
+      "pile_driver": "Foreuse / Machine à pieux",
+      "telehandler": "Chariot télescopique",
+      "tractor_trailer": "Tracteur + Semi-remorque",
+      "truck": "Camion",
+      "van": "Fourgon"
+    }
   },
   "reports": {
     "title": "Rapports",
@@ -284,7 +341,8 @@
       "hours_day": "Heures par jour",
       "workers": "Travailleurs",
       "site_distribution": "Distribution des chantiers",
-      "employee_ranking": "Classement des employés"
+      "employee_ranking": "Classement des employés",
+      "hours": "Heures"
     },
     "tabs": {
       "timesheets": "Détails des pointages",
@@ -312,7 +370,8 @@
     "worker_access": "Accès employés",
     "pin": "Code PIN",
     "enter_code": "Saisir le code employé",
-    "enter_pin": "Saisir votre PIN"
+    "enter_pin": "Saisir votre PIN",
+    "authenticating": "Authentification en cours"
   },
   "timesheets": {
     "title": "Pointages",
@@ -358,7 +417,8 @@
     "status": {
       "break": "Pause",
       "finished": "Terminé",
-      "working": "En travail"
+      "working": "En travail",
+      "not_clocked_in": "Non pointé"
     },
     "clock_in": "Clock In",
     "on_site": "You are on site",
@@ -421,7 +481,10 @@
     "manage_daily": "Manage your daily timesheets",
     "create_first_start": "Create your first timesheet to get started",
     "create_timesheet": "Create Timesheet",
-    "distance": "distance"
+    "distance": "distance",
+    "table": {
+      "break_minutes": "Pause (min)"
+    }
   },
   "dashboard": {
     "title": "Centre de Contrôle",
@@ -449,7 +512,46 @@
     "total_workers": "Total travailleurs",
     "assigned_vehicles": "Véhicules assignés",
     "no_active_workers": "Aucun employé actif en ce moment",
-    "workers_appear_here": "Apparaîtront lors du pointage"
+    "workers_appear_here": "Apparaîtront lors du pointage",
+    "all_in_progress": "Tous en cours",
+    "change_last_month": "par rapport au mois dernier",
+    "change_this_week": "cette semaine",
+    "clock_in_gps": "Pointage avec position GPS",
+    "complete_daily": "Compléter le pointage quotidien",
+    "hours_this_month": "Heures ce mois-ci",
+    "manage_team": "Gérer l'équipe",
+    "settings": "Paramètres",
+    "welcome_back": "Bon retour",
+    "activities": "Activités",
+    "all_ok": "Tout est en ordre !",
+    "break": "Pause",
+    "check_in": "Arrivée",
+    "done": "Terminé",
+    "finished_today": "Terminé aujourd'hui",
+    "generate_report": "Générer un rapport Excel",
+    "gps_lost": "GPS perdu",
+    "hourly_activity": "Activité par heure — Aujourd'hui",
+    "late_arrivals": "Retards",
+    "live_workers_title": "Ouvriers actifs — En direct",
+    "manage_catalog": "Gérer le catalogue",
+    "manage_users": "Gestion des employés",
+    "no_alerts": "Aucune alerte ni retard",
+    "on_break_status": "En pause",
+    "outside_zone": "Hors zone",
+    "production_today": "Production aujourd'hui",
+    "recent_timesheets": "Pointages récents",
+    "reported_activities": "Activités déclarées",
+    "reported_activities_today": "Activités déclarées aujourd'hui",
+    "site": "Chantier",
+    "site_distribution": "Répartition par chantier — Aujourd'hui",
+    "todays_shift": "Équipe du jour",
+    "top_performers_today": "Meilleurs performeurs — Aujourd'hui",
+    "total_days_worked": "Jours travaillés (total)",
+    "view_timesheets": "Voir les pointages en direct",
+    "will_appear_on_checkin": "Apparaîtront après le pointage",
+    "worker": "Ouvrier",
+    "workers_per_day": "Ouvriers par jour — 7 derniers jours",
+    "working": "Travaille"
   },
   "settings": {
     "title": "Paramètres",
@@ -484,7 +586,38 @@
     "units": {
       "buc": "pcs",
       "sqm": "m²"
-    }
+    },
+    "active_count": "Actives",
+    "add_cat_activity": "Ajouter une activité à la catégorie",
+    "category_name": "Nom de la catégorie",
+    "color": "Couleur",
+    "create_category": "Créer une catégorie",
+    "deactivated": {
+      "message": "L'activité a été marquée comme inactive.",
+      "title": "Activité inactive"
+    },
+    "delete": {
+      "activity_message": "Êtes-vous sûr de vouloir supprimer uniquement cette activité ?",
+      "activity_title": "Supprimer l'activité",
+      "category_message": "Êtes-vous sûr de vouloir supprimer la catégorie ? Cela supprimera également les activités associées.",
+      "category_title": "Supprimer la catégorie"
+    },
+    "edit_activity": "Modifier l'activité",
+    "edit_category": "Modifier la catégorie",
+    "errors": {
+      "delete_activity": "Erreur lors de la suppression de l'activité",
+      "delete_category": "Erreur lors de la suppression de la catégorie",
+      "save_activity": "Erreur lors de l'enregistrement de l'activité",
+      "save_category": "Erreur lors de l'enregistrement de la catégorie"
+    },
+    "inactive_count": "Inactives",
+    "new_category": "Nouvelle catégorie",
+    "no_categories": "Aucune catégorie définie",
+    "no_categories_hint": "Définissez une catégorie pour regrouper les activités",
+    "no_match": "Aucune activité correspondante trouvée",
+    "rules": "Norme / Règles",
+    "subtitle": "Gérer le catalogue d'activités et les normes de travail",
+    "total_activities": "Total des activités"
   },
   "notifications": {
     "title": "Notifications",
@@ -671,5 +804,12 @@
     "assign_employees": "Assigner Employés",
     "assigned_employees": "Employés Assignés",
     "no_employees_assigned": "Aucun employé"
+  },
+  "photos": {
+    "add_description": "Ajouter une description",
+    "delete_multiple_confirm": "Êtes-vous sûr de vouloir supprimer {{count}} photos sélectionnées ?",
+    "delete_single_confirm": "Êtes-vous sûr de vouloir supprimer cette photo ?",
+    "no_photos_yet": "Aucune photo téléchargée pour l'instant",
+    "no_photos_yet_desc": "Les photos téléchargées depuis les chantiers apparaîtront ici"
   }
 }

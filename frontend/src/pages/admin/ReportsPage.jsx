@@ -13,13 +13,11 @@ import {
 } from 'recharts'
 import DataTable from '../../components/DataTable'
 import SearchableSelect from '../../components/SearchableSelect'
+import { formatDateBerlin } from '../../lib/date'
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316']
 
-const toLocalISO = (d) => {
-    const tzOffset = d.getTimezoneOffset() * 60000;
-    return new Date(d.getTime() - tzOffset).toISOString().split('T')[0];
-}
+const toLocalISO = (d) => formatDateBerlin(d)
 
 export default function ReportsPage() {
     const { t } = useTranslation()
@@ -273,36 +271,40 @@ export default function ReportsPage() {
                     </div>
                     
                     {/* Bottom Row: Manual Selectors */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 px-1 border-t border-slate-100 dark:border-slate-800 pt-3">
-                        <div className="flex items-center gap-2">
-                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap w-16">{t('reports.from_date')}:</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[0.85fr_0.85fr_1.15fr_1.15fr] gap-3 px-1 border-t border-slate-100 dark:border-slate-800 pt-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">{t('reports.from_date')}:</label>
                             <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
-                                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 dark:text-slate-200 rounded-full text-xs focus:ring-2 focus:ring-blue-500 outline-none transition-all cursor-pointer" />
+                                className="w-full min-w-0 px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 dark:text-slate-200 rounded-full text-xs focus:ring-2 focus:ring-blue-500 outline-none transition-all cursor-pointer" />
                         </div>
-                        <div className="flex items-center gap-2">
-                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap w-16">{t('reports.to_date')}:</label>
+                        <div className="flex items-center gap-2 min-w-0">
+                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">{t('reports.to_date')}:</label>
                             <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
-                                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 dark:text-slate-200 rounded-full text-xs focus:ring-2 focus:ring-blue-500 outline-none transition-all cursor-pointer" />
+                                className="w-full min-w-0 px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 dark:text-slate-200 rounded-full text-xs focus:ring-2 focus:ring-blue-500 outline-none transition-all cursor-pointer" />
                         </div>
-                        <div className="flex items-center gap-2">
-                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap w-16">{t('users.employee_col')}:</label>
+                        <div className="flex items-center gap-2 min-w-0">
+                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">{t('users.employee_col')}:</label>
                             <SearchableSelect
+                                hideSearch={false}
                                 value={selectedEmployee}
                                 onChange={setSelectedEmployee}
                                 placeholder={t('reports.all_employees')}
                                 searchPlaceholder="Caută angajat..."
+                                triggerClassName="!min-h-[38px] !py-1.5 !rounded-full"
                                 options={employees
                                     .filter(emp => !['Administrator', 'Super Administrator'].includes(emp.role))
                                     .map(emp => ({ value: emp.id, label: emp.full_name, subLabel: emp.employee_code }))}
                             />
                         </div>
-                        <div className="flex items-center gap-2">
-                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap w-16">{t('common.site')}:</label>
+                        <div className="flex items-center gap-2 min-w-0">
+                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">{t('common.site')}:</label>
                             <SearchableSelect
+                                hideSearch={false}
                                 value={selectedSite}
                                 onChange={setSelectedSite}
                                 placeholder={t('reports.all_sites')}
                                 searchPlaceholder="Caută șantier..."
+                                triggerClassName="!min-h-[38px] !py-1.5 !rounded-full"
                                 options={sites.map(site => ({ value: site.id, label: site.name }))}
                             />
                         </div>

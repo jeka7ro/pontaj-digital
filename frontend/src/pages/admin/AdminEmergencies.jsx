@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { AlertTriangle, Search, X, ChevronLeft, ChevronRight, Loader2, CheckCircle, Clock, XCircle, Send, User, MapPin } from 'lucide-react'
 import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const STATUSES = [
     { id: 'all',       label: 'Toate',       color: 'slate' },
@@ -218,42 +219,50 @@ export default function AdminEmergencies() {
 
             {/* DETAIL MODAL */}
             {detailReq && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setDetailReq(null)}>
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
-                        <div className={`px-6 py-5 border-b flex items-center justify-between ${detailReq.severity === 'critical' ? 'bg-red-50 border-red-100' : 'border-slate-100 dark:border-slate-800'}`}>
-                            <h2 className={`text-base font-bold ${detailReq.severity === 'critical' ? 'text-red-800' : 'text-slate-900 dark:text-white'}`}>
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain" onClick={() => setDetailReq(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-lg overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className={`ui-sheet-header px-6 py-5 flex items-center justify-between ${detailReq.severity === 'critical' ? '!bg-red-50/90 dark:!bg-red-950/50 border-red-200 dark:border-red-900/50' : ''}`}>
+                            <h2 className={`text-base font-bold ${detailReq.severity === 'critical' ? 'text-red-800 dark:text-red-300' : 'text-[var(--ui-label)]'}`}>
                                 Detalii Urgență {detailReq.severity === 'critical' ? '(CRITIC)' : ''}
                             </h2>
-                            <button onClick={() => setDetailReq(null)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"><X className="w-5 h-5" /></button>
+                            <button type="button" aria-label="Închide" onClick={() => setDetailReq(null)} className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-xl text-[var(--ui-label-secondary)]"><X className="w-5 h-5" /></button>
                         </div>
 
                         <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-                            <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-4">
-                                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Descriere problemă</p>
-                                <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{detailReq.description}</p>
+                            <div className="bg-[var(--ui-surface-subtle)] rounded-2xl p-4">
+                                <p className="text-xs font-bold text-[var(--ui-label-secondary)] uppercase tracking-wider mb-2">Descriere problemă</p>
+                                <p className="text-sm text-[var(--ui-label)] whitespace-pre-wrap">{detailReq.description}</p>
                             </div>
 
                             <div>
-                                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Rezolvare</p>
-                                <select value={responseStatus} onChange={e => setResponseStatus(e.target.value)}
-                                    className="w-full mb-3 px-4 h-10 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-rose-500">
-                                    <option value="active">Rămâne Activă</option>
-                                    <option value="resolved">Marchează ca Rezolvată</option>
-                                </select>
+                                <p className="text-xs font-bold text-[var(--ui-label-secondary)] uppercase tracking-wider mb-2">Rezolvare</p>
+                                <div className="mb-3">
+                                    <SearchableSelect
+                                        showEmptyOption={false}
+                                        allowClear={false}
+                                        value={responseStatus}
+                                        onChange={setResponseStatus}
+                                        searchPlaceholder="Caută status..."
+                                        options={[
+                                            { value: 'active', label: 'Rămâne Activă' },
+                                            { value: 'resolved', label: 'Marchează ca Rezolvată' },
+                                        ]}
+                                    />
+                                </div>
 
                                 <textarea
                                     value={responseText}
                                     onChange={e => setResponseText(e.target.value)}
                                     placeholder="Detalii despre cum s-a rezolvat (opțional)..."
                                     rows={3}
-                                    className="w-full px-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-rose-500 bg-white dark:bg-slate-900 outline-none"
+                                    className="w-full px-4 py-3 text-sm border border-[var(--ui-separator-strong)] rounded-xl focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none"
                                 />
                             </div>
                         </div>
 
-                        <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
-                            <button onClick={() => setDetailReq(null)} className="px-5 h-10 rounded-full text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">Anulează</button>
-                            <button onClick={handleRespond} disabled={submitting} className="flex items-center gap-2 px-5 h-10 rounded-full text-sm font-bold text-white bg-rose-600 hover:bg-rose-700">
+                        <div className="px-6 py-4 border-t border-[var(--ui-separator)] flex justify-end gap-3">
+                            <button type="button" onClick={() => setDetailReq(null)} className="ui-btn-secondary">Anulează</button>
+                            <button type="button" onClick={handleRespond} disabled={submitting} className="flex items-center gap-2 px-5 h-10 rounded-full text-sm font-bold text-white bg-rose-600 hover:bg-rose-700">
                                 {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                                 Salvează Modificări
                             </button>
@@ -263,13 +272,13 @@ export default function AdminEmergencies() {
             )}
             
             {confirmModal.isOpen && (
-                <div className="fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-[100]">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-sm p-6 text-center shadow-xl">
-                        <h3 className="text-xl font-bold mb-2">{confirmModal.title}</h3>
-                        <p className="text-slate-500 mb-6">{confirmModal.message}</p>
+                <div className="fixed inset-0 ui-sheet-backdrop flex items-center justify-center p-4 z-[100] overscroll-contain" onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-sm p-6 text-center" onClick={e => e.stopPropagation()}>
+                        <h3 className="text-xl font-bold text-[var(--ui-label)] mb-2">{confirmModal.title}</h3>
+                        <p className="text-[var(--ui-label-secondary)] mb-6">{confirmModal.message}</p>
                         <div className="flex gap-3 justify-center">
-                            <button onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })} className="px-5 h-10 rounded-full bg-slate-100 font-bold">Anulează</button>
-                            <button onClick={() => { confirmModal.onConfirm(); setConfirmModal({ ...confirmModal, isOpen: false }) }} className="px-5 h-10 rounded-full bg-red-600 text-white font-bold">Șterge</button>
+                            <button type="button" onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })} className="ui-btn-secondary">Anulează</button>
+                            <button type="button" onClick={() => { confirmModal.onConfirm(); setConfirmModal({ ...confirmModal, isOpen: false }) }} className="px-5 h-10 rounded-full bg-red-600 hover:bg-red-700 text-white font-bold">Șterge</button>
                         </div>
                     </div>
                 </div>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { PackageSearch, Search, X, ChevronLeft, ChevronRight, Loader2, CheckCircle, Clock, XCircle, Send, User, MapPin, AlertCircle } from 'lucide-react'
 import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const STATUSES = [
     { id: 'all',       label: 'Toate',       color: 'slate' },
@@ -40,6 +41,7 @@ export default function AdminMaterialRequests() {
     const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', onConfirm: null })
 
     const [warehouseItems, setWarehouseItems] = useState([])
+    const [selectedWarehouseItemId, setSelectedWarehouseItemId] = useState('')
     const [linkedItems, setLinkedItems] = useState([])
 
     useEffect(() => { 
@@ -298,31 +300,36 @@ export default function AdminMaterialRequests() {
                                         </p>
                                         <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">Sculele selectate aici vor fi tăiate automat din stoc atunci când muncitorul confirmă primirea pe telefon.</p>
                                         
-                                        <div className="flex gap-2 mb-3">
-                                            <select
-                                                id="warehouseSelect"
-                                                className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500 transition-colors"
-                                            >
-                                                <option value="">-- Alege o sculă / material --</option>
-                                                {warehouseItems.map(item => (
-                                                    <option key={item.id} value={item.id}>
-                                                        {item.name} {item.inventory_code ? `(Cod: ${item.inventory_code})` : ''} - Stoc: {item.total_quantity} {item.unit}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                        <div className="flex flex-wrap sm:flex-nowrap gap-2 mb-3">
+                                            <div className="flex-1 min-w-[200px]">
+                                                <SearchableSelect
+                                                    id="warehouseSelect"
+                                                    hideSearch={false}
+                                                    value={selectedWarehouseItemId}
+                                                    onChange={setSelectedWarehouseItemId}
+                                                    placeholder="-- Alege o sculă / material --"
+                                                    emptyLabel="-- Alege o sculă / material --"
+                                                    searchPlaceholder="Caută sculă sau cod..."
+                                                    options={warehouseItems.map(item => ({
+                                                        value: item.id,
+                                                        label: `${item.name}${item.inventory_code ? ` (Cod: ${item.inventory_code})` : ''}`,
+                                                        subLabel: `Stoc: ${item.total_quantity} ${item.unit}`,
+                                                    }))}
+                                                />
+                                            </div>
                                             <input 
                                                 type="number" 
                                                 id="warehouseQty" 
                                                 placeholder="Cant" 
                                                 defaultValue={1}
                                                 min={1}
-                                                className="w-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500 transition-colors"
+                                                className="w-20 bg-white dark:bg-[#2c2c2e] border border-black/[0.12] dark:border-white/[0.14] rounded-2xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 outline-none focus:border-[var(--tenant-accent)] transition-colors tabular-nums"
                                             />
                                             <button
+                                                type="button"
                                                 onClick={() => {
-                                                    const select = document.getElementById('warehouseSelect');
                                                     const qtyInput = document.getElementById('warehouseQty');
-                                                    const itemId = select.value;
+                                                    const itemId = selectedWarehouseItemId;
                                                     const qty = parseFloat(qtyInput.value);
                                                     if (!itemId || isNaN(qty) || qty <= 0) return;
                                                     
@@ -353,10 +360,10 @@ export default function AdminMaterialRequests() {
                                                         type: "warehouse"
                                                     }]);
                                                     
-                                                    select.value = '';
+                                                    setSelectedWarehouseItemId('');
                                                     qtyInput.value = 1;
                                                 }}
-                                                className="px-4 py-2 bg-indigo-100 dark:bg-indigo-900/40 hover:bg-indigo-200 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-400 font-bold rounded-xl text-sm transition-colors cursor-pointer"
+                                                className="ui-btn-secondary px-4 py-2 font-bold text-sm cursor-pointer"
                                             >
                                                 Adaugă
                                             </button>
@@ -509,15 +516,23 @@ export default function AdminMaterialRequests() {
 
                             <div>
                                 <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Acțiuni Forțate</p>
-                                <select value={responseStatus} onChange={e => setResponseStatus(e.target.value)}
-                                    className="w-full h-11 px-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 mb-4 transition-all"
-                                >
-                                    <option value="pending">În așteptare (Revenire)</option>
-                                    <option value="approved">Aprobă cererea (Selecție stoc necesară separat)</option>
-                                    <option value="rejected">Respinge cererea</option>
-                                    <option value="delivered">Predă pe șantier (Așteaptă Semnătură Angajat)</option>
-                                    <option value="completed">Finalizează forțat (Transferă stocul fără semnătură)</option>
-                                </select>
+                                <div className="mb-4">
+                                    <SearchableSelect
+                                        showEmptyOption={false}
+                                        allowClear={false}
+                                        value={responseStatus}
+                                        onChange={setResponseStatus}
+                                        placeholder="Selectează acțiune..."
+                                        searchPlaceholder="Caută status..."
+                                        options={[
+                                            { value: 'pending', label: 'În așteptare (Revenire)' },
+                                            { value: 'approved', label: 'Aprobă cererea (Selecție stoc necesară separat)' },
+                                            { value: 'rejected', label: 'Respinge cererea' },
+                                            { value: 'delivered', label: 'Predă pe șantier (Așteaptă Semnătură Angajat)' },
+                                            { value: 'completed', label: 'Finalizează forțat (Transferă stocul fără semnătură)' },
+                                        ]}
+                                    />
+                                </div>
 
                                 <textarea
                                     value={responseText}

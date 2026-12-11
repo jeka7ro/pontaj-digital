@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { useTranslation } from 'react-i18next';
 import api from '../../lib/api';
-import { DialogOverlay } from '../../components/ui/DialogOverlay';
 import SearchableSelect from '../../components/SearchableSelect';
 import TasksCalendarView from '../../components/TasksCalendarView';
 import { useAdminStore } from '../../store/adminStore';
+import { useUIStore } from '../../store/uiStore';
+import { getTodayBerlin, getNowDateTimeLocalBerlin } from '../../lib/date';
 import { 
     Plus, Search, Edit2, Trash2, Calendar as CalendarIcon, 
     Clock, AlertTriangle, AlertCircle, CheckCircle2, ChevronRight, X, Calendar, ArrowDown, ArrowUp, MapPin
@@ -15,6 +16,7 @@ export default function TasksManagement() {
     const { t } = useTranslation();
     const { user } = useAuthStore();
     const { admin } = useAdminStore();
+    const { showToast } = useUIStore();
     
     const [viewMode, setViewMode] = useState(() => localStorage.getItem('tasksViewMode') || 'list'); // 'list' or 'calendar'
     
@@ -37,12 +39,8 @@ export default function TasksManagement() {
     const [saving, setSaving] = useState(false);
 
     // Form state
-    const getTodayDateStr = () => new Date().toISOString().split('T')[0];
-    const getTodayDateTimeStr = () => {
-        const d = new Date();
-        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-        return d.toISOString().slice(0, 16);
-    };
+    const getTodayDateStr = () => getTodayBerlin();
+    const getTodayDateTimeStr = () => getNowDateTimeLocalBerlin();
 
     const [formData, setFormData] = useState({
         title: '',
@@ -199,7 +197,7 @@ export default function TasksManagement() {
             setIsModalOpen(false);
             fetchData();
         } catch (err) {
-            alert('Eroare la salvare: ' + (err.response?.data?.detail || err.message));
+            showToast('Eroare la salvare: ' + (err.response?.data?.detail || err.message), 'error');
         } finally {
             setSaving(false);
         }
@@ -219,7 +217,7 @@ export default function TasksManagement() {
             setQuickAddText(prev => ({ ...prev, [columnId]: '' }));
             fetchData();
         } catch (err) {
-            alert('Eroare la adăugare rapidă: ' + err.message);
+            showToast('Eroare la adăugare rapidă: ' + err.message, 'error');
         }
     };
 
@@ -240,7 +238,7 @@ export default function TasksManagement() {
             setTaskToDelete(null);
             fetchData();
         } catch (err) {
-            alert('Eroare la ștergere: ' + err.message);
+            showToast('Eroare la ștergere: ' + err.message, 'error');
         }
     };
 
@@ -267,7 +265,7 @@ export default function TasksManagement() {
             await api.put(`/admin/tasks/${task.id}`, dataToSubmit);
             fetchData();
         } catch (err) {
-            alert('Eroare la schimbarea statusului: ' + (err.response?.data?.detail || err.message));
+            showToast('Eroare la schimbarea statusului: ' + (err.response?.data?.detail || err.message), 'error');
         }
     };
 
@@ -296,7 +294,7 @@ export default function TasksManagement() {
             await api.put(`/admin/tasks/${task.id}`, dataToSubmit);
             fetchData();
         } catch (err) {
-            alert('Eroare la mutarea task-ului: ' + (err.response?.data?.detail || err.message));
+            showToast('Eroare la mutarea task-ului: ' + (err.response?.data?.detail || err.message), 'error');
         }
     };
 
@@ -520,9 +518,9 @@ export default function TasksManagement() {
                                             {/* Status */}
                                             <div className="col-span-1 flex items-center justify-center">
                                                 <div className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                                                    task.status === 'Finalizat' ? 'bg-emerald-100 text-emerald-700' :
-                                                    task.status === 'În curs' ? 'bg-blue-100 text-blue-700' :
-                                                    'bg-slate-100 text-slate-600'
+                                                    task.status === 'Finalizat' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' :
+                                                    task.status === 'În curs' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' :
+                                                    'bg-slate-100 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300'
                                                 }`}>
                                                     {task.status}
                                                 </div>
@@ -531,19 +529,19 @@ export default function TasksManagement() {
                                             {/* Acțiuni */}
                                             <div className="col-span-1 flex justify-center gap-1.5">
                                                 {task.status !== 'De făcut' && (
-                                                    <button onClick={() => handleMoveTask(task, 'backward')} className="p-1.5 text-red-500 hover:text-red-700 rounded-full transition-colors border border-slate-200 shadow-sm bg-white hover:bg-red-50" title="Mută înapoi (Sus)">
+                                                    <button onClick={() => handleMoveTask(task, 'backward')} className="p-1.5 text-red-500 hover:text-red-700 rounded-full transition-colors border border-slate-200 dark:border-white/[0.12] shadow-sm bg-white dark:bg-[#2c2c2e] hover:bg-red-50 dark:hover:bg-red-950/50" title="Mută înapoi (Sus)">
                                                         <ArrowUp className="w-4 h-4" />
                                                     </button>
                                                 )}
                                                 {task.status !== 'Finalizat' && (
-                                                    <button onClick={() => handleMoveTask(task, 'forward')} className="p-1.5 text-emerald-500 hover:text-emerald-700 rounded-full transition-colors border border-slate-200 shadow-sm bg-white hover:bg-emerald-50" title="Mută înainte (Jos)">
+                                                    <button onClick={() => handleMoveTask(task, 'forward')} className="p-1.5 text-emerald-500 hover:text-emerald-700 rounded-full transition-colors border border-slate-200 dark:border-white/[0.12] shadow-sm bg-white dark:bg-[#2c2c2e] hover:bg-emerald-50 dark:hover:bg-emerald-950/50" title="Mută înainte (Jos)">
                                                         <ArrowDown className="w-4 h-4" />
                                                     </button>
                                                 )}
-                                                <button onClick={(e) => { e.stopPropagation(); openModal(task); }} className="p-1.5 text-slate-400 hover:text-blue-600 rounded-full transition-colors border border-slate-200 shadow-sm bg-white hover:bg-slate-50" title="Editează">
+                                                <button onClick={(e) => { e.stopPropagation(); openModal(task); }} className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-full transition-colors border border-slate-200 dark:border-white/[0.12] shadow-sm bg-white dark:bg-[#2c2c2e] hover:bg-slate-50 dark:hover:bg-white/[0.1]" title="Editează">
                                                     <Edit2 className="w-4 h-4" />
                                                 </button>
-                                                <button onClick={(e) => { e.stopPropagation(); handleDeleteClick(task); }} className="p-1.5 text-slate-400 hover:text-red-600 rounded-full transition-colors border border-slate-200 shadow-sm bg-white hover:bg-slate-50" title="Șterge">
+                                                <button onClick={(e) => { e.stopPropagation(); handleDeleteClick(task); }} className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-full transition-colors border border-slate-200 dark:border-white/[0.12] shadow-sm bg-white dark:bg-[#2c2c2e] hover:bg-slate-50 dark:hover:bg-red-950/40" title="Șterge">
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>
                                             </div>
@@ -589,15 +587,15 @@ export default function TasksManagement() {
 
             {/* Fereastra Adaugare/Editare Task */}
             {isModalOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] shadow-2xl border border-slate-200 dark:border-slate-700">
-                        <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center ui-sheet-backdrop p-4 overscroll-contain" onClick={() => setIsModalOpen(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-5 flex justify-between items-center">
                             <div>
-                                <h3 className="font-bold text-slate-900 dark:text-white">
+                                <h3 className="font-bold text-[var(--ui-label)]">
                                     {editingTask ? 'Editează Task' : 'Task Nou'}
                                 </h3>
                             </div>
-                            <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                            <button type="button" aria-label="Închide" onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-[var(--ui-label)] p-1.5 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors">
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
@@ -767,20 +765,20 @@ export default function TasksManagement() {
                                     ></textarea>
                                 </div>
                                 
-                                <div className="flex justify-end gap-3 p-5 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl">
+                                <div className="flex justify-end gap-3 pt-4 border-t border-[var(--ui-separator)]">
                                     <button
                                         type="button"
                                         onClick={() => setIsModalOpen(false)}
-                                        className="px-5 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-full hover:bg-slate-50 transition-colors"
+                                        className="ui-btn-secondary"
                                     >
                                         Renunță
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={saving}
-                                        className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 rounded-full hover:bg-blue-700 disabled:bg-blue-400 transition-colors flex items-center gap-2 shadow-sm"
+                                        className="ui-btn-primary disabled:opacity-50 flex items-center gap-2"
                                     >
-                                        {saving ? 'Se salvează...' : (editingTask ? 'Salvează task' : 'Salvează task')}
+                                        {saving ? 'Se salvează...' : 'Salvează task'}
                                     </button>
                                 </div>
                             </form>
@@ -791,25 +789,27 @@ export default function TasksManagement() {
 
             {/* Confirmare Stergere Modal (Custom) */}
             {isDeleteModalOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-sm overflow-hidden flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 p-6 text-center">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center ui-sheet-backdrop p-4 overscroll-contain" onClick={() => setIsDeleteModalOpen(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-sm overflow-hidden flex flex-col p-6 text-center" onClick={e => e.stopPropagation()}>
                         <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
                             <AlertTriangle className="w-8 h-8 text-red-600 dark:text-red-500" />
                         </div>
-                        <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                        <h3 className="text-xl font-bold text-[var(--ui-label)] mb-2">
                             Ești sigur?
                         </h3>
-                        <p className="text-gray-500 dark:text-gray-400 mb-8">
+                        <p className="text-[var(--ui-label-secondary)] mb-8">
                             Vrei să ștergi definitiv task-ul "{taskToDelete?.title}"? Această acțiune nu poate fi anulată.
                         </p>
                         <div className="flex justify-center gap-3">
                             <button
+                                type="button"
                                 onClick={() => setIsDeleteModalOpen(false)}
-                                className="px-5 h-10 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-semibold text-sm rounded-full transition-colors"
+                                className="ui-btn-secondary"
                             >
                                 Anulează
                             </button>
                             <button
+                                type="button"
                                 onClick={confirmDelete}
                                 className="px-5 h-10 bg-red-600 hover:bg-red-700 text-white font-semibold text-sm rounded-full transition-colors shadow-sm"
                             >

@@ -460,9 +460,10 @@ async def user_upload_complaint_photo(
     file: UploadFile = File(...),
     current_user: UserModel = Depends(get_current_user),
 ):
+    import uuid
     file_bytes = await file.read()
     content_type = get_content_type(file.filename)
-    path = f"complaints/{current_user.organization_id}/{current_user.id}_{file.filename}"
+    path = f"complaints/{current_user.organization_id}/{current_user.id}_{uuid.uuid4().hex[:8]}_{file.filename}"
     url = upload_file(file_bytes, path, content_type)
     return {"photo_url": url}
 
@@ -512,50 +513,21 @@ def user_list_complaints(
         for c in complaints
     ]
 
-# ─── User: Necesar Materiale ──────────────────────────────────────────────────
-from app.models import MaterialRequest as MaterialRequestModel
-
+# ─── User: Necesar Materiale (no-trailing-slash aliases delegating to router) ─
 @app.post("/api/user/material-requests", tags=["user-material-requests"], status_code=201)
 def user_submit_material_request(
-    items_text: str = Body(...),
-    notes: Optional[str] = Body(None),
-    site_id: Optional[str] = Body(None),
+    body: user_material_requests.MaterialRequestCreate,
     db=Depends(_get_db),
     current_user: UserModel = Depends(get_current_user),
 ):
-    c = MaterialRequestModel(
-        organization_id=current_user.organization_id,
-        user_id=current_user.id,
-        site_id=site_id or current_user.site_id,
-        items_text=items_text,
-        notes=notes,
-        status="pending",
-    )
-    db.add(c)
-    db.commit()
-    db.refresh(c)
-    return {"id": c.id, "status": c.status, "created_at": str(c.created_at)}
+    return user_material_requests.create_material_request(body=body, db=db, current_user=current_user)
 
 @app.get("/api/user/material-requests", tags=["user-material-requests"])
 def user_list_material_requests(
     db=Depends(_get_db),
     current_user: UserModel = Depends(get_current_user),
 ):
-    requests = db.query(MaterialRequestModel).filter(
-        MaterialRequestModel.user_id == current_user.id
-    ).order_by(MaterialRequestModel.created_at.desc()).all()
-    return [
-        {
-            "id": c.id,
-            "items_text": c.items_text,
-            "notes": c.notes,
-            "status": c.status,
-            "admin_response": c.admin_response,
-            "responded_at": str(c.responded_at) if c.responded_at else None,
-            "created_at": str(c.created_at),
-        }
-        for c in requests
-    ]
+    return user_material_requests.get_my_material_requests(db=db, current_user=current_user)
 
 # ─── User: Urgente ────────────────────────────────────────────────────────────
 from app.models import Emergency as EmergencyModel

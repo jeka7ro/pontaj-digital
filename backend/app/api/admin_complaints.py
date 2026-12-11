@@ -7,6 +7,7 @@ from datetime import datetime
 from app.database import get_db
 from app.models import Complaint, Admin, Organization
 from app.api.admin_auth import get_current_admin
+from app.timezone import get_local_now
 
 def check_complaint_permission(admin: Admin):
     allowed_roles = ["TESA", "ADMIN", "SUPER_ADMIN", "FINANCIAR", "SUPERVIZOR", "LOGISTICS"]
@@ -116,8 +117,8 @@ def respond_to_complaint(
     c.status = body.status
     c.responded_by = current_admin.id
     c.user_seen_response = False
-    c.responded_at = datetime.utcnow()
-    c.updated_at = datetime.utcnow()
+    c.responded_at = get_local_now()
+    c.updated_at = get_local_now()
     db.commit()
     db.refresh(c)
     return complaint_to_dict(c)
@@ -144,7 +145,7 @@ def change_status(
         raise HTTPException(status_code=404, detail="Sesizare negasita")
 
     c.status = body.status
-    c.updated_at = datetime.utcnow()
+    c.updated_at = get_local_now()
     db.commit()
     db.refresh(c)
     return complaint_to_dict(c)

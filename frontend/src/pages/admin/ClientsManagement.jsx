@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { Building, Plus, Search, MapPin, Phone, Mail, Edit2, Trash2, Check, X, FileText, Briefcase, Loader2 } from 'lucide-react'
 import api from '../../lib/api'
+import { useUIStore } from '../../store/uiStore'
 
 export default function ClientsManagement() {
+    const { showToast } = useUIStore()
     const [clients, setClients] = useState([])
     const [loading, setLoading] = useState(true)
     const [searchQuery, setSearchQuery] = useState('')
@@ -103,9 +105,9 @@ export default function ClientsManagement() {
             console.error('Failed to save client', error)
             const detail = error.response?.data?.detail
             if (Array.isArray(detail)) {
-                alert('Eroare de completare: ' + detail.map(d => `${d.loc[d.loc.length - 1]}: ${d.msg}`).join(', '))
+                showToast('Eroare de completare: ' + detail.map(d => `${d.loc[d.loc.length - 1]}: ${d.msg}`).join(', '), 'error')
             } else {
-                alert(detail || 'Eroare la salvarea clientului.')
+                showToast(detail || 'Eroare la salvarea clientului.', 'error')
             }
         } finally {
             setIsSubmitting(false)
@@ -120,7 +122,7 @@ export default function ClientsManagement() {
             setDeleteModal({ show: false, id: null, name: '' })
         } catch (error) {
             console.error('Failed to delete client', error)
-            alert('Eroare la ștergerea clientului.')
+            showToast('Eroare la ștergerea clientului.', 'error')
         }
     }
 
@@ -288,26 +290,26 @@ export default function ClientsManagement() {
 
             {/* Modal Add/Edit */}
             {showModal && (
-                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg overflow-hidden shadow-xl border border-slate-200 dark:border-slate-800 transform scale-100 opacity-100 transition-all" onClick={e => e.stopPropagation()}>
-                        <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain" onClick={handleCloseModal}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-lg overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header px-6 py-5 flex items-center justify-between">
+                            <h2 className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2">
                                 <Briefcase className="w-5 h-5 text-slate-500" />
                                 {editingClient ? 'Editează Client' : 'Adaugă Client Nou'}
                             </h2>
-                            <button type="button" aria-label="Închide" onClick={handleCloseModal} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <button type="button" aria-label="Închide" onClick={handleCloseModal} className="text-slate-400 hover:text-[var(--ui-label)] p-1 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors">
                                 <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
                         
-                        <div className="p-6 bg-slate-50/50 dark:bg-slate-900/50">
+                        <div className="p-6">
                             <form onSubmit={handleSubmit} className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Nume Companie / Client *</label>
+                                    <label className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Nume Companie / Client *</label>
                                     <input
                                         type="text"
                                         required
-                                        className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
+                                        className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all"
                                         value={formData.name}
                                         onChange={e => setFormData({...formData, name: e.target.value})}
                                     />
@@ -315,19 +317,19 @@ export default function ClientsManagement() {
                                 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">CUI</label>
+                                        <label className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">CUI</label>
                                         <input
                                             type="text"
-                                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
+                                            className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all"
                                             value={formData.cui}
                                             onChange={e => setFormData({...formData, cui: e.target.value})}
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Nr. Reg. Comerțului</label>
+                                        <label className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Nr. Reg. Comerțului</label>
                                         <input
                                             type="text"
-                                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
+                                            className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all"
                                             value={formData.reg_com}
                                             onChange={e => setFormData({...formData, reg_com: e.target.value})}
                                         />
@@ -335,20 +337,20 @@ export default function ClientsManagement() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Adresă Sediu</label>
+                                    <label className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Adresă Sediu</label>
                                     <input
                                         type="text"
-                                        className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
+                                        className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all"
                                         value={formData.address}
                                         onChange={e => setFormData({...formData, address: e.target.value})}
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Persoană de Contact</label>
+                                    <label className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Persoană de Contact</label>
                                     <input
                                         type="text"
-                                        className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
+                                        className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all"
                                         value={formData.contact_person}
                                         onChange={e => setFormData({...formData, contact_person: e.target.value})}
                                     />
@@ -356,19 +358,19 @@ export default function ClientsManagement() {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Telefon</label>
+                                        <label className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Telefon</label>
                                         <input
                                             type="text"
-                                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
+                                            className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all"
                                             value={formData.phone}
                                             onChange={e => setFormData({...formData, phone: e.target.value})}
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Email</label>
+                                        <label className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Email</label>
                                         <input
                                             type="email"
-                                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
+                                            className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all"
                                             value={formData.email}
                                             onChange={e => setFormData({...formData, email: e.target.value})}
                                         />
@@ -379,14 +381,14 @@ export default function ClientsManagement() {
                                     <button
                                         type="button"
                                         onClick={handleCloseModal}
-                                        className="px-5 h-10 rounded-full text-sm font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                                        className="ui-btn-secondary"
                                     >
                                         Anulează
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={isSubmitting}
-                                        className="px-5 h-10 rounded-full text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm shadow-indigo-600/20 transition-all flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                                        className="ui-btn-primary flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                                     >
                                         {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                                         Salvează
@@ -400,24 +402,26 @@ export default function ClientsManagement() {
 
             {/* Modal Delete */}
             {deleteModal.show && (
-                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-sm shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden transform scale-100 opacity-100 transition-all">
+                <div className="fixed inset-0 ui-sheet-backdrop z-[100] flex items-center justify-center p-4 overscroll-contain" onClick={() => setDeleteModal({ show: false, id: null, name: '' })}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
                         <div className="p-6 text-center">
                             <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
                                 <Trash2 className="w-8 h-8 text-red-600 dark:text-red-500" />
                             </div>
-                            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Șterge Client</h3>
-                            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
-                                Ești sigur că vrei să ștergi clientul <span className="font-bold text-slate-700 dark:text-slate-300">{deleteModal.name}</span>? Dacă există șantiere asociate cu acesta, clientul va fi doar dezactivat.
+                            <h3 className="text-xl font-bold text-[var(--ui-label)] mb-2">Șterge Client</h3>
+                            <p className="text-[var(--ui-label-secondary)] text-sm mb-6">
+                                Ești sigur că vrei să ștergi clientul <span className="font-bold text-[var(--ui-label)]">{deleteModal.name}</span>? Dacă există șantiere asociate cu acesta, clientul va fi doar dezactivat.
                             </p>
                             <div className="flex gap-3 justify-center">
                                 <button
+                                    type="button"
                                     onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
-                                    className="px-5 h-10 rounded-full text-sm font-bold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
+                                    className="ui-btn-secondary"
                                 >
                                     Anulează
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={handleDelete}
                                     className="px-5 h-10 rounded-full text-sm font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm shadow-red-600/20 transition-all"
                                 >

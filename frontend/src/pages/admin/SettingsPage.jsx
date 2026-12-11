@@ -4,6 +4,7 @@ import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
 import { useTranslation } from 'react-i18next'
 import { applyTenantTheme, getTenantAccent } from '../../lib/tenantTheme'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const TENANT_ACCENT_PRESETS = [
     { name: 'Cobalt Default', hex: '#2563EB' },
@@ -18,7 +19,7 @@ const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || ''
 
 export default function SettingsPage() {
     const { t } = useTranslation()
-    const { openDialog } = useUIStore()
+    const { showDialog } = useUIStore()
     const [settings, setSettings] = useState({
         // Organization
         org_name: '',
@@ -72,9 +73,9 @@ export default function SettingsPage() {
             })
             setSettings(prev => ({ ...prev, org_logo: resp.data.logo_url }))
             setLogoFile(null)
-            openDialog({ type: 'info', title: 'Succes', message: 'Logo încărcat cu succes!', confirmText: 'OK', cancelText: null })
+            showDialog({ type: 'info', title: 'Succes', message: 'Logo încărcat cu succes!', confirmText: 'OK', cancelText: null })
         } catch (err) {
-            openDialog({ type: 'danger', title: 'Eroare Încărcare', message: 'Eroare la încărcare: ' + (err.response?.data?.detail || err.message), confirmText: 'OK', cancelText: null })
+            showDialog({ type: 'danger', title: 'Eroare Încărcare', message: 'Eroare la încărcare: ' + (err.response?.data?.detail || err.message), confirmText: 'OK', cancelText: null })
         } finally {
             setUploading(false)
         }
@@ -82,7 +83,7 @@ export default function SettingsPage() {
 
     const handleSave = () => {
         // TODO: Save to backend
-        openDialog({ type: 'info', title: 'Salvat', message: 'Setările au fost salvate cu succes!', confirmText: 'OK', cancelText: null })
+        showDialog({ type: 'info', title: 'Salvat', message: 'Setările au fost salvate cu succes!', confirmText: 'OK', cancelText: null })
     }
 
     const handleAccentChange = (hex) => {
@@ -144,7 +145,7 @@ export default function SettingsPage() {
                                 <div className="w-24 h-24 rounded-xl border-2 border-dashed border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] flex items-center justify-center overflow-hidden flex-shrink-0">
                                     {(logoPreview || settings.org_logo) ? (
                                         <img
-                                            src={logoPreview || `${API_BASE}${settings.org_logo}`}
+                                            src={logoPreview || (settings.org_logo?.startsWith('http') ? settings.org_logo : `${API_BASE}${settings.org_logo || ''}`)}
                                             alt="Logo"
                                             className="w-full h-full object-contain p-1"
                                         />
@@ -401,53 +402,73 @@ export default function SettingsPage() {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">Format Dată</label>
-                            <select
+                            <label htmlFor="settings-date-format" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">Format Dată</label>
+                            <SearchableSelect
+                                id="settings-date-format"
+                                showEmptyOption={false}
+                                allowClear={false}
                                 value={settings.date_format}
-                                onChange={(e) => setSettings({ ...settings, date_format: e.target.value })}
-                                className="w-full px-4 py-2 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-full focus:ring-2 focus:ring-[var(--tenant-accent)] focus:border-[var(--tenant-accent)] outline-none"
-                            >
-                                <option value="DD/MM/YYYY">DD/MM/YYYY (17/02/2026)</option>
-                                <option value="MM/DD/YYYY">MM/DD/YYYY (02/17/2026)</option>
-                                <option value="YYYY-MM-DD">YYYY-MM-DD (2026-02-17)</option>
-                            </select>
+                                onChange={(val) => setSettings({ ...settings, date_format: val })}
+                                searchPlaceholder="Caută format..."
+                                triggerClassName="!rounded-full"
+                                options={[
+                                    { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY (17/02/2026)' },
+                                    { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY (02/17/2026)' },
+                                    { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD (2026-02-17)' },
+                                ]}
+                            />
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">Format Oră</label>
-                            <select
+                            <label htmlFor="settings-time-format" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">Format Oră</label>
+                            <SearchableSelect
+                                id="settings-time-format"
+                                showEmptyOption={false}
+                                allowClear={false}
                                 value={settings.time_format}
-                                onChange={(e) => setSettings({ ...settings, time_format: e.target.value })}
-                                className="w-full px-4 py-2 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-full focus:ring-2 focus:ring-[var(--tenant-accent)] focus:border-[var(--tenant-accent)] outline-none"
-                            >
-                                <option value="24h">24 ore (14:30)</option>
-                                <option value="12h">12 ore (2:30 PM)</option>
-                            </select>
+                                onChange={(val) => setSettings({ ...settings, time_format: val })}
+                                searchPlaceholder="Caută format..."
+                                triggerClassName="!rounded-full"
+                                options={[
+                                    { value: '24h', label: '24 ore (14:30)' },
+                                    { value: '12h', label: '12 ore (2:30 PM)' },
+                                ]}
+                            />
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">Limbă</label>
-                            <select
+                            <label htmlFor="settings-language" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">Limbă</label>
+                            <SearchableSelect
+                                id="settings-language"
+                                showEmptyOption={false}
+                                allowClear={false}
                                 value={settings.language}
-                                onChange={(e) => setSettings({ ...settings, language: e.target.value })}
-                                className="w-full px-4 py-2 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-full focus:ring-2 focus:ring-[var(--tenant-accent)] focus:border-[var(--tenant-accent)] outline-none"
-                            >
-                                <option value="ro">Română</option>
-                                <option value="en">English</option>
-                            </select>
+                                onChange={(val) => setSettings({ ...settings, language: val })}
+                                searchPlaceholder="Caută limbă..."
+                                triggerClassName="!rounded-full"
+                                options={[
+                                    { value: 'ro', label: 'Română' },
+                                    { value: 'en', label: 'English' },
+                                ]}
+                            />
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">Fus Orar</label>
-                            <select
+                            <label htmlFor="settings-timezone" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">Fus Orar</label>
+                            <SearchableSelect
+                                id="settings-timezone"
+                                showEmptyOption={false}
+                                allowClear={false}
                                 value={settings.timezone}
-                                onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
-                                className="w-full px-4 py-2 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-full focus:ring-2 focus:ring-[var(--tenant-accent)] focus:border-[var(--tenant-accent)] outline-none"
-                            >
-                                <option value="Europe/Berlin">Europe/Berlin (GMT+2)</option>
-                                <option value="Europe/London">Europe/London (GMT+0)</option>
-                                <option value="America/New_York">America/New_York (GMT-5)</option>
-                            </select>
+                                onChange={(val) => setSettings({ ...settings, timezone: val })}
+                                searchPlaceholder="Caută fus orar..."
+                                triggerClassName="!rounded-full"
+                                options={[
+                                    { value: 'Europe/Berlin', label: 'Europe/Berlin (GMT+2)' },
+                                    { value: 'Europe/London', label: 'Europe/London (GMT+0)' },
+                                    { value: 'America/New_York', label: 'America/New_York (GMT-5)' },
+                                ]}
+                            />
                         </div>
                     </div>
                 )}

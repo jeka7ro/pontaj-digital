@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models import WarehouseItem, WarehouseTransaction, User, Site, MaterialRequest
 from app.api.auth import get_current_user
 from app.api.user_material_requests import get_user_active_site_id
+from app.timezone import get_local_now, get_local_today
 from pydantic import BaseModel
 from datetime import datetime
 from fastapi import HTTPException
@@ -298,7 +299,7 @@ def return_tool(
     if db_item.inventory_code:
         # SCULĂ UNICĂ — marcare ca predare în așteptare (admin trebuie să confirme)
         db_item.pending_return = True
-        db_item.pending_return_at = datetime.utcnow()
+        db_item.pending_return_at = get_local_now()
         db_item.pending_return_by_id = current_user.id
         db.commit()
         return {"success": True, "pending": True, "message": "Predare trimisă spre confirmare admin"}
@@ -310,7 +311,7 @@ def return_tool(
             item_id=body.item_id,
             transaction_type="IN",
             quantity=qty,
-            date=datetime.utcnow().date(),
+            date=get_local_today(),
             operated_by_id=current_user.id,
             assigned_to_user_id=current_user.id,
             site_id=returned_from_site,
@@ -337,11 +338,12 @@ def report_defective(
 
     if db_item.inventory_code:
         # PUNE ÎN AȘTEPTARE CONFIRMARE (Pending Return) cu mentiunea de defect
+        now_local = get_local_now()
         db_item.pending_return = True
-        db_item.pending_return_by = current_user.id
-        db_item.pending_return_at = datetime.utcnow()
+        db_item.pending_return_by_id = current_user.id
+        db_item.pending_return_at = now_local
         # Adaugam nota in denumire sau in notes ca adminul sa vada ca e defect
-        db_item.notes = (db_item.notes or "") + f" \n[RAPORTAT DEFECT DE {current_user.full_name} la {datetime.utcnow().strftime('%d.%m %H:%M')}]\nMotiv: {body.notes}"
+        db_item.notes = (db_item.notes or "") + f" \n[RAPORTAT DEFECT DE {current_user.full_name} la {now_local.strftime('%d.%m %H:%M')}]\nMotiv: {body.notes}"
         db.commit()
         return {"success": True, "pending": True, "message": "Sculă raportată ca defectă. Așteaptă confirmarea adminului."}
     
@@ -356,7 +358,10 @@ def consume_item(
     site_id = get_user_active_site_id(db, current_user.id)
     
     if body.request_id:
-        req = db.query(MaterialRequest).filter(MaterialRequest.id == body.request_id).first()
+        req = db.query(MaterialRequest).filter(
+            MaterialRequest.id == body.request_id,
+            MaterialRequest.organization_id == current_user.organization_id
+        ).first()
         if req and req.site_id:
             site_id = req.site_id
             
@@ -372,7 +377,7 @@ def consume_item(
         item_id=body.item_id,
         transaction_type="CONSUME",
         quantity=body.quantity,
-        date=datetime.utcnow().date(),
+        date=get_local_today(),
         operated_by_id=current_user.id, 
         assigned_to_user_id=current_user.id,
         site_id=site_id,

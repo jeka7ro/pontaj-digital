@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { AlertTriangle, Plus, ChevronLeft, Send, Loader2, CheckCircle, Clock, AlertCircle, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
+import { useUIStore } from '../../store/uiStore'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const STATUS_CONFIG = {
     active:   { label: 'Activă',     icon: AlertCircle,  cls: 'bg-rose-100 text-rose-700' },
@@ -10,6 +12,7 @@ const STATUS_CONFIG = {
 
 export default function EmployeeEmergencies() {
     const navigate = useNavigate()
+    const { showToast } = useUIStore()
     const [emergencies, setEmergencies] = useState([])
     const [loading, setLoading] = useState(true)
     const [showForm, setShowForm] = useState(false)
@@ -41,7 +44,9 @@ export default function EmployeeEmergencies() {
             setSuccessMsg('Urgența a fost trimisă. Un admin a fost notificat!')
             setTimeout(() => setSuccessMsg(''), 4000)
             fetchEmergencies()
-        } catch { /* silent */ }
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Eroare la trimiterea urgenței.', 'error')
+        }
         finally { setSubmitting(false) }
     }
 
@@ -100,14 +105,19 @@ export default function EmployeeEmergencies() {
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Nivel Severitate</label>
-                                <select
-                                    value={severity} onChange={e => setSeverity(e.target.value)}
-                                    className="w-full px-4 h-11 text-sm rounded-xl border border-slate-200 focus:border-rose-500 focus:ring-2 focus:ring-rose-200 bg-slate-50 text-slate-900 outline-none transition-all"
-                                >
-                                    <option value="high">Urgent</option>
-                                    <option value="critical">CRITIC / PERICOL MAJOR</option>
-                                </select>
+                                <label htmlFor="emp-emergency-severity" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Nivel Severitate</label>
+                                <SearchableSelect
+                                    id="emp-emergency-severity"
+                                    showEmptyOption={false}
+                                    allowClear={false}
+                                    value={severity}
+                                    onChange={setSeverity}
+                                    searchPlaceholder="Caută severitate..."
+                                    options={[
+                                        { value: 'high', label: 'Urgent' },
+                                        { value: 'critical', label: 'CRITIC / PERICOL MAJOR' },
+                                    ]}
+                                />
                             </div>
                             <div className="flex gap-3">
                                 <button type="button" onClick={() => setShowForm(false)}

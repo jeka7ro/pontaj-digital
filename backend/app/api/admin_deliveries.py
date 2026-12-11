@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 import os
 import shutil
+import uuid
 from pathlib import Path
 from datetime import datetime
 
@@ -45,7 +46,7 @@ async def upload_delivery_photo(
 ):
     try:
         file_content = await file.read()
-        storage_path = f"deliveries/{current_admin.organization_id}/{file.filename}"
+        storage_path = f"deliveries/{current_admin.organization_id}/{uuid.uuid4().hex[:8]}_{file.filename}"
         file_url = upload_file(file_content, storage_path, get_content_type(file.filename))
         return {"url": file_url}
     except Exception as e:

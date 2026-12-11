@@ -10,6 +10,9 @@ import VehicleReportsTab from '../../components/fleet/VehicleReportsTab'
 import * as XLSX from 'xlsx'
 import AdminVehicleCleaning from './AdminVehicleCleaning'
 import SearchableSelect from '../../components/SearchableSelect'
+import { useUIStore } from '../../store/uiStore'
+import { getTodayBerlin, getMonthStartBerlin } from '../../lib/date'
+import { isPdfUrl } from '../../lib/media'
 
 const VEHICLE_TYPES = ['car', 'van', 'truck', 'excavator', 'grader', 'compactor', 'pile_driver', 'concrete_mixer', 'tractor_trailer', 'forklift', 'telehandler', 'cherry_picker', 'crane_truck', 'crane', 'pickup_4x4', 'mobile_workshop', 'generator', 'other']
 const VEHICLE_STATUSES = ['active', 'service', 'inactive']
@@ -85,6 +88,7 @@ const MultiSelectDropdown = ({ options, selectedIds, onChange, placeholder, sear
 export default function FleetManagement() {
     const navigate = useNavigate()
     const { t } = useTranslation()
+    const { showToast, showDialog } = useUIStore()
     const [vehicles, setVehicles] = useState([])
     const [sites, setSites] = useState([])
     const [users, setUsers] = useState([])
@@ -112,7 +116,7 @@ export default function FleetManagement() {
     const CAR_TYPES = ['car', 'van', 'pickup_4x4', 'truck'] // Fallback legacy types
     const [showLogModal, setShowLogModal] = useState(false)
     const [logEquipment, setLogEquipment] = useState(null)
-    const [logForm, setLogForm] = useState({ date: new Date().toISOString().split('T')[0], site_id: '', operator_id: '', is_used: true, refueled: false, refuel_liters: '', notes: '' })
+    const [logForm, setLogForm] = useState({ date: getTodayBerlin(), site_id: '', operator_id: '', is_used: true, refueled: false, refuel_liters: '', notes: '' })
     
     // Document upload modal
     const [showDocModal, setShowDocModal] = useState(false)
@@ -127,10 +131,8 @@ export default function FleetManagement() {
     // Fleet report
     const [reportData, setReportData] = useState([])
     const [reportLoading, setReportLoading] = useState(false)
-    const [reportDateFrom, setReportDateFrom] = useState(() => {
-        const d = new Date(); d.setDate(1); return d.toISOString().split('T')[0]
-    })
-    const [reportDateTo, setReportDateTo] = useState(() => new Date().toISOString().split('T')[0])
+    const [reportDateFrom, setReportDateFrom] = useState(() => getMonthStartBerlin())
+    const [reportDateTo, setReportDateTo] = useState(() => getTodayBerlin())
 
     // Categories
     const [showCatModal, setShowCatModal] = useState(false)
@@ -250,7 +252,7 @@ export default function FleetManagement() {
             setShowModal(false)
             fetchAll()
         } catch (e) {
-            alert(t('fleet.errors.save'))
+            showToast(e.response?.data?.detail || t('fleet.errors.save'), 'error')
         } finally {
             setSaving(false)
         }
@@ -262,7 +264,7 @@ export default function FleetManagement() {
             await api.delete(`/admin/vehicles/${deleteTarget.id}`)
             setDeleteTarget(null)
             fetchAll()
-        } catch { alert(t('fleet.errors.delete')) }
+        } catch { showToast(t('fleet.errors.delete'), 'error') }
     }
 
     const handleSaveCat = async () => {
@@ -285,16 +287,22 @@ export default function FleetManagement() {
         }
     }
 
-    const handleDeleteCat = async (id) => {
-        if (!window.confirm('Sigur vrei să ștergi această categorie? Utilajele existente își vor păstra numele categoriei.')) return;
-        try {
-            await api.delete(`/admin/fleet-categories/${id}`)
-            setSuccess('Categorie ștearsă cu succes!')
-            setTimeout(() => setSuccess(null), 3000)
-            fetchAll()
-        } catch (e) {
-            setError(e.response?.data?.detail || 'Eroare ștergere categorie')
-        }
+    const handleDeleteCat = (id) => {
+        showDialog({
+            title: 'Ștergere categorie',
+            message: 'Sigur vrei să ștergi această categorie? Utilajele existente își vor păstra numele categoriei.',
+            type: 'danger',
+            confirmText: 'Șterge',
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/admin/fleet-categories/${id}`)
+                    showToast('Categorie ștearsă cu succes!', 'success')
+                    fetchAll()
+                } catch (e) {
+                    setError(e.response?.data?.detail || 'Eroare ștergere categorie')
+                }
+            }
+        })
     }
 
     const toggleId = (id, list, setList) => {
@@ -342,7 +350,7 @@ export default function FleetManagement() {
         const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
-        XLSX.writeFile(workbook, `export_${mainTab}_${new Date().toISOString().split('T')[0]}.xlsx`);
+        XLSX.writeFile(workbook, `export_${mainTab}_${getTodayBerlin()}.xlsx`);
     };
 
 
@@ -415,18 +423,24 @@ export default function FleetManagement() {
         }
     };
 
-    const handleDeleteDoc = async (docId) => {
-        if (!window.confirm('Sigur vrei să ștergi acest document? Această acțiune este ireversibilă.')) return;
-        try {
-            const updatedDocs = editingVehicle.documents.filter(d => d.id !== docId);
-            const res = await api.put(`/admin/vehicles/${editingVehicle.id}`, { documents: updatedDocs });
-            setEditingVehicle(res.data);
-            fetchAll();
-            setSuccess('Document șters cu succes!');
-            setTimeout(() => setSuccess(null), 3000);
-        } catch (e) {
-            setError('Eroare ștergere document: ' + (typeof e.response?.data?.detail === 'string' ? e.response.data.detail : 'Date invalide'));
-        }
+    const handleDeleteDoc = (docId) => {
+        showDialog({
+            title: 'Ștergere document',
+            message: 'Sigur vrei să ștergi acest document? Această acțiune este ireversibilă.',
+            type: 'danger',
+            confirmText: 'Șterge',
+            onConfirm: async () => {
+                try {
+                    const updatedDocs = editingVehicle.documents.filter(d => d.id !== docId);
+                    const res = await api.put(`/admin/vehicles/${editingVehicle.id}`, { documents: updatedDocs });
+                    setEditingVehicle(res.data);
+                    fetchAll();
+                    showToast('Document șters cu succes!', 'success');
+                } catch (e) {
+                    setError('Eroare ștergere document: ' + (typeof e.response?.data?.detail === 'string' ? e.response.data.detail : 'Date invalide'));
+                }
+            }
+        });
     };
 
     const columns = [
@@ -628,7 +642,7 @@ export default function FleetManagement() {
                     onClick={(e) => e.stopPropagation()}
                 >
                     {!CAR_TYPES.includes(v.type) && (
-                        <button onClick={() => { setLogEquipment(v); setShowLogModal(true); setLogForm({ date: new Date().toISOString().split('T')[0], site_id: v.site_ids?.[0] || '', operator_id: v.user_ids?.[0] || '', is_used: true, refueled: false, refuel_liters: '', notes: '' }) }} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="Pontaj Zilnic">
+                        <button onClick={() => { setLogEquipment(v); setShowLogModal(true); setLogForm({ date: getTodayBerlin(), site_id: v.site_ids?.[0] || '', operator_id: v.user_ids?.[0] || '', is_used: true, refueled: false, refuel_liters: '', notes: '' }) }} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="Pontaj Zilnic">
                             <CalendarClock className="w-4 h-4" />
                         </button>
                     )}
@@ -769,8 +783,8 @@ export default function FleetManagement() {
 
             {mainTab !== 'report' && mainTab !== 'categories' && (
                 <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden rounded-3xl">
-                    <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700/50 bg-white dark:bg-slate-900">
-                        <div className="flex items-center gap-3 w-full sm:w-auto">
+                    <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-700/50 bg-white dark:bg-slate-900">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:flex-1 min-w-0">
                             <MultiSelectDropdown 
                                 options={sites}
                                 selectedIds={filterSiteIds}
@@ -779,7 +793,7 @@ export default function FleetManagement() {
                                 searchPlaceholder="Caută șantier..."
                                 displayFn={s => s.name}
                             />
-                            <div className="relative group flex items-center w-full sm:w-auto">
+                            <div className="relative group flex items-center w-full sm:flex-1 sm:max-w-[260px] min-w-[160px]">
                                 <div className="absolute left-3.5 text-slate-400 group-focus-within:text-blue-500 transition-colors">
                                     <Search className="w-4 h-4" />
                                 </div>
@@ -788,7 +802,7 @@ export default function FleetManagement() {
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     placeholder={t('fleet.search_vehicle')}
-                                    className="w-full sm:w-64 md:w-80 h-10 pl-10 pr-[72px] bg-slate-50 dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-full focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                                    className="w-full h-10 pl-10 pr-[72px] bg-slate-50 dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-full focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
                                 />
                             {searchQuery && (
                                 <div className="absolute right-1.5 flex items-center gap-1 bg-indigo-600 px-2 py-1 rounded-full shadow-sm">
@@ -806,7 +820,7 @@ export default function FleetManagement() {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2.5 shrink-0 justify-end">
                             <button
                                 onClick={exportTableToExcel}
                                 className="px-4 h-10 bg-green-600 text-white rounded-full text-sm font-bold hover:bg-green-700 hover:shadow-md transition-all flex items-center gap-2 whitespace-nowrap"
@@ -900,28 +914,28 @@ export default function FleetManagement() {
 
             {/* Add / Edit Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-50 flex items-start justify-center bg-white dark:bg-slate-900 overflow-hidden" onClick={() => setShowModal(false)}>
-                    <div className="bg-white dark:bg-slate-900 w-full h-full flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center md:p-6 overflow-hidden" onClick={() => setShowModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet w-full h-full md:max-w-5xl md:h-[90vh] md:rounded-[22px] rounded-none flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
                         {/* Modal Header */}
-                        <div className="px-6 py-5 flex justify-between items-center border-b border-slate-200 dark:border-slate-800 shrink-0">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 bg-blue-50 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center">
-                                    <Car className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                        <div className="ui-sheet-header px-6 py-4 flex justify-between items-center shrink-0">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 tenant-soft border rounded-2xl flex items-center justify-center shrink-0">
+                                    <Car className="w-5 h-5 tenant-text" aria-hidden="true" />
                                 </div>
-                                <div>
-                                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                                <div className="min-w-0">
+                                    <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
                                         {editingVehicle ? t('fleet.edit_vehicle') : 'Vehicul Nou'}
                                     </h2>
-                                    {editingVehicle && <p className="text-xs text-slate-400 mt-0.5">{editingVehicle.name} · {editingVehicle.plate_number}</p>}
+                                    {editingVehicle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{editingVehicle.name} · {editingVehicle.plate_number}</p>}
                                 </div>
                             </div>
-                            <button onClick={() => setShowModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-2xl transition-colors text-slate-400 hover:text-slate-600">
-                                <X className="w-5 h-5" />
+                            <button type="button" onClick={() => setShowModal(false)} aria-label="Închide fereastra" className="w-9 h-9 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full flex items-center justify-center transition-colors text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+                                <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
 
                         {/* Tabs */}
-                        <div className="flex px-6 pt-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto shrink-0 bg-white dark:bg-slate-900">
+                        <div className="flex px-6 pt-2 border-b border-[var(--ui-separator)] overflow-x-auto shrink-0 bg-[var(--ui-surface)]">
                             {[
                                 { key: 'info', label: 'Informații' },
                                 { key: 'fuel', label: 'Alimentări' },
@@ -934,11 +948,13 @@ export default function FleetManagement() {
                             ].map(tab => (
                                 <button
                                     key={tab.key}
+                                    type="button"
                                     onClick={() => setActiveTab(tab.key)}
+                                    style={activeTab === tab.key ? { borderColor: 'var(--tenant-accent)', color: 'var(--tenant-accent-text)' } : undefined}
                                     className={`px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap -mb-px ${
                                         activeTab === tab.key
-                                            ? 'border-blue-600 text-blue-600'
-                                            : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+                                            ? ''
+                                            : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:border-black/15 dark:hover:border-white/20'
                                     }`}
                                 >
                                     {tab.label}
@@ -946,7 +962,7 @@ export default function FleetManagement() {
                             ))}
                         </div>
 
-                        <div className="p-6 flex-1 overflow-y-auto bg-slate-50/50 dark:bg-slate-900/50">
+                        <div className="p-6 flex-1 overflow-y-auto overscroll-contain bg-[var(--ui-surface-subtle)] dark:bg-[#161618]">
                             {/* Info Tab */}
                             {activeTab === 'info' && (
                                 <div className="space-y-4">
@@ -1019,18 +1035,19 @@ export default function FleetManagement() {
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                            <label htmlFor="fleet-status-select" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                                                 {t('fleet.status')}
                                             </label>
-                                            <select
+                                            <SearchableSelect
+                                                id="fleet-status-select"
+                                                showEmptyOption={false}
+                                                allowClear={false}
                                                 value={form.status}
-                                                onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
-                                                className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-2xl glass-input text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
-                                            >
-                                                {VEHICLE_STATUSES.map(vs => (
-                                                    <option key={vs} value={vs}>{t(`fleet.statuses.${vs}`)}</option>
-                                                ))}
-                                            </select>
+                                                onChange={(val) => setForm(f => ({ ...f, status: val }))}
+                                                placeholder={t('fleet.status')}
+                                                searchPlaceholder="Caută status..."
+                                                options={VEHICLE_STATUSES.map(vs => ({ value: vs, label: t(`fleet.statuses.${vs}`) }))}
+                                            />
                                         </div>
                                     </div>
                                     <div>
@@ -1077,20 +1094,24 @@ export default function FleetManagement() {
                                         <p className="text-sm text-slate-400 text-center py-8">{t('common.no_data')}</p>
                                     ) : (
                                         filteredSites.map(s => (
-                                            <label key={s.id} className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-colors ${selectedSiteIds.includes(s.id) ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-600' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
+                                            <label
+                                                key={s.id}
+                                                style={selectedSiteIds.includes(s.id) ? { borderColor: 'var(--tenant-accent-border)', backgroundColor: 'var(--tenant-accent-soft)' } : undefined}
+                                                className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-colors ${selectedSiteIds.includes(s.id) ? '' : 'bg-[var(--ui-surface)] border-[var(--ui-separator)] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'}`}
+                                            >
                                                 <input
                                                     type="checkbox"
                                                     checked={selectedSiteIds.includes(s.id)}
                                                     onChange={() => toggleId(s.id, selectedSiteIds, setSelectedSiteIds)}
-                                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                                    className="w-4 h-4 rounded"
                                                 />
-                                                <div className="flex-1 flex items-center justify-between">
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{s.name}</p>
-                                                        {s.county && <p className="text-xs text-slate-400">{s.county}</p>}
+                                                <div className="flex-1 flex items-center justify-between gap-3 min-w-0">
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{s.name}</p>
+                                                        {s.county && <p className="text-xs text-slate-400 truncate">{s.county}</p>}
                                                     </div>
-                                                    <div className="text-xs text-slate-500 font-medium bg-white dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                                        <span className="text-blue-600 dark:text-blue-400 font-bold">{s.assigned_workers || 0}</span> Muncitori
+                                                    <div className="text-xs text-slate-500 font-medium bg-[var(--ui-surface)] px-2.5 py-1 rounded-full border border-[var(--ui-separator)] whitespace-nowrap shrink-0 tabular-nums">
+                                                        <span className="tenant-text font-bold">{s.assigned_workers || 0}</span> Muncitori
                                                     </div>
                                                 </div>
                                             </label>
@@ -1130,15 +1151,19 @@ export default function FleetManagement() {
                                         <p className="text-sm text-slate-400 text-center py-8">{t('common.no_data')}</p>
                                     ) : (
                                         filteredUsers.map(u => (
-                                            <label key={u.id} className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-colors ${selectedUserIds.includes(u.id) ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-600' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
+                                            <label
+                                                key={u.id}
+                                                style={selectedUserIds.includes(u.id) ? { borderColor: 'var(--tenant-accent-border)', backgroundColor: 'var(--tenant-accent-soft)' } : undefined}
+                                                className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-colors ${selectedUserIds.includes(u.id) ? '' : 'bg-[var(--ui-surface)] border-[var(--ui-separator)] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'}`}
+                                            >
                                                 <input
                                                     type="checkbox"
                                                     checked={selectedUserIds.includes(u.id)}
                                                     onChange={() => toggleId(u.id, selectedUserIds, setSelectedUserIds)}
-                                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                                    className="w-4 h-4 rounded"
                                                 />
-                                                <div>
-                                                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{u.last_name} {u.first_name}</p>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{u.last_name} {u.first_name}</p>
                                                     <p className="text-xs text-slate-400 tabular-nums">{u.employee_code} · {u.role_name}</p>
                                                 </div>
                                             </label>
@@ -1150,13 +1175,13 @@ export default function FleetManagement() {
                             {/* Documents Tab */}
                             {activeTab === 'documents' && editingVehicle && (
                                 <div className="space-y-4">
-                                    <div className="flex justify-between items-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                                    <div className="ui-inset-card flex justify-between items-center p-4 rounded-2xl gap-3">
                                         <div>
-                                            <h3 className="text-sm font-bold text-slate-800">Documente Mașină</h3>
-                                            <p className="text-xs text-slate-500">Adaugă taloane, chitanțe, asigurări.</p>
+                                            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">Documente Mașină</h3>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400">Adaugă taloane, chitanțe, asigurări.</p>
                                         </div>
-                                        <button onClick={() => setShowDocModal(true)} className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 rounded-full text-sm font-semibold text-slate-700 hover:bg-slate-50 shadow-sm">
-                                            <UploadCloud className="w-4 h-4 text-blue-500" />
+                                        <button type="button" onClick={() => setShowDocModal(true)} className="ui-btn-secondary shrink-0">
+                                            <UploadCloud className="w-4 h-4 tenant-text" aria-hidden="true" />
                                             Adaugă Document
                                         </button>
                                     </div>
@@ -1166,33 +1191,33 @@ export default function FleetManagement() {
                                                 const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date();
                                                 const isExpiringSoon = !isExpired && doc.expiry_date && (new Date(doc.expiry_date) < new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
                                                 return (
-                                                <div key={doc.id} className={`flex justify-between items-center p-3 border rounded-2xl hover:bg-slate-50 transition-colors ${
-                                                    isExpired ? 'border-red-300 bg-red-50/50' : isExpiringSoon ? 'border-orange-300 bg-orange-50/50' : 'border-slate-200'
+                                                <div key={doc.id} className={`flex justify-between items-center p-3 border rounded-2xl transition-colors ${
+                                                    isExpired ? 'border-red-300 bg-red-50/50 dark:border-red-800/60 dark:bg-red-950/30' : isExpiringSoon ? 'border-orange-300 bg-orange-50/50 dark:border-amber-800/60 dark:bg-amber-950/30' : 'border-[var(--ui-separator)] bg-[var(--ui-surface)] hover:bg-black/[0.02] dark:hover:bg-white/[0.04]'
                                                 }`}>
-                                                    <div className="flex items-center gap-3">
-                                                        <FileText className={`w-5 h-5 ${isExpired ? 'text-red-500' : isExpiringSoon ? 'text-orange-500' : 'text-blue-500'}`} />
-                                                        <div>
-                                                            <div className="flex items-center gap-2">
-                                                                <button type="button" onClick={() => setPreviewDoc({url: doc.url, name: doc.name})} className="text-sm font-medium text-slate-800 hover:text-blue-600 hover:underline">
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <FileText className={`w-5 h-5 shrink-0 ${isExpired ? 'text-red-500' : isExpiringSoon ? 'text-orange-500' : 'tenant-text'}`} />
+                                                        <div className="min-w-0">
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                <button type="button" onClick={() => setPreviewDoc({url: doc.url, name: doc.name})} className="text-sm font-medium text-slate-800 dark:text-slate-100 hover:underline truncate">
                                                                     {doc.name}
                                                                 </button>
-                                                                {isExpired && <span className="text-[10px] font-bold text-red-600 bg-red-100 px-1.5 py-0.5 rounded uppercase">Expirat</span>}
-                                                                {isExpiringSoon && <span className="text-[10px] font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded uppercase">Expiră curând</span>}
+                                                                {isExpired && <span className="text-[10px] font-bold text-red-600 dark:text-red-300 bg-red-100 dark:bg-red-950/60 px-1.5 py-0.5 rounded uppercase">Expirat</span>}
+                                                                {isExpiringSoon && <span className="text-[10px] font-bold text-orange-600 dark:text-amber-300 bg-orange-100 dark:bg-amber-950/60 px-1.5 py-0.5 rounded uppercase">Expiră curând</span>}
                                                             </div>
-                                                            <div className="text-xs text-slate-500">
+                                                            <div className="text-xs text-slate-500 dark:text-slate-400">
                                                                 Adăugat: {doc.uploaded_at}
                                                                 {doc.expiry_date && <span className="ml-2 font-medium">| Expiră la: {doc.expiry_date}</span>}
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <div>
-                                                        <button type="button" onClick={() => { setEditingDocId(doc.id); setDocForm({ name: doc.name || '', expiry_date: doc.expiry_date || '' }); setShowDocModal(true); }} className="p-2 hover:bg-blue-100 rounded-full text-slate-400 hover:text-blue-600 transition-colors" title="Editează detalii">
+                                                    <div className="flex items-center gap-1 shrink-0">
+                                                        <button type="button" onClick={() => { setEditingDocId(doc.id); setDocForm({ name: doc.name || '', expiry_date: doc.expiry_date || '' }); setShowDocModal(true); }} className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full text-slate-400 hover:text-[var(--tenant-accent-text)] transition-colors" title="Editează detalii">
                                                             <Edit2 className="w-4 h-4" />
                                                         </button>
-                                                        <button type="button" onClick={() => window.open(doc.url, "_blank")} title="Deschide într-o filă nouă" className="p-2 hover:bg-white rounded-full text-slate-400 hover:text-blue-600 transition-colors">
+                                                        <button type="button" onClick={() => window.open(doc.url?.startsWith('http') ? doc.url : `${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${doc.url}`, "_blank")} title="Deschide într-o filă nouă" className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full text-slate-400 hover:text-[var(--tenant-accent-text)] transition-colors">
                                                             <ExternalLink className="w-4 h-4" />
                                                         </button>
-                                                        <button type="button" onClick={() => handleDeleteDoc(doc.id)} className="p-2 hover:bg-red-100 rounded-full text-slate-400 hover:text-red-600 transition-colors" title="Șterge document">
+                                                        <button type="button" onClick={() => handleDeleteDoc(doc.id)} className="p-2 hover:bg-red-100 dark:hover:bg-red-950/50 rounded-full text-slate-400 hover:text-red-600 transition-colors" title="Șterge document">
                                                             <Trash2 className="w-4 h-4" />
                                                         </button>
                                                     </div>
@@ -1267,23 +1292,24 @@ export default function FleetManagement() {
                         </div>
 
                         {/* Footer */}
-                        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 mt-auto">
+                        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--ui-separator)] bg-[var(--ui-surface)] shrink-0 mt-auto">
                             {['info', 'sites', 'drivers'].includes(activeTab) ? (
                                 <>
-                                    <button onClick={() => setShowModal(false)} className="px-5 h-10 text-sm font-bold rounded-2xl text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
+                                    <button type="button" onClick={() => setShowModal(false)} className="ui-btn-secondary h-10 px-5">
                                         {t('common.cancel')}
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={handleSave}
                                         disabled={saving || !form.name?.trim()}
-                                        className="flex items-center gap-2 px-5 h-10 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-2xl shadow-sm shadow-blue-600/20 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+                                        className="ui-btn-primary h-10 px-5 disabled:opacity-60 disabled:cursor-not-allowed"
                                     >
-                                        {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                                        {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                                         {t('common.save')}
                                     </button>
                                 </>
                             ) : (
-                                <button onClick={() => setShowModal(false)} className="px-5 h-10 text-sm font-bold rounded-2xl text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
+                                <button type="button" onClick={() => setShowModal(false)} className="ui-btn-secondary h-10 px-5">
                                     Închide
                                 </button>
                             )}
@@ -1294,17 +1320,17 @@ export default function FleetManagement() {
 
             {/* Delete Confirm Modal */}
             {deleteTarget && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setDeleteTarget(null)}>
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 p-6" onClick={e => e.stopPropagation()}>
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{t('common.delete_confirm')}</h2>
-                        <p className="text-slate-600 dark:text-slate-400 text-sm mb-6">
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain" onClick={() => setDeleteTarget(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
+                        <h2 className="text-lg font-bold text-[var(--ui-label)] mb-2">{t('common.delete_confirm')}</h2>
+                        <p className="text-[var(--ui-label-secondary)] text-sm mb-6">
                             {t('fleet.delete_confirm_msg')} <strong>{deleteTarget.name}</strong>? {t('common.cannot_be_undone')}
                         </p>
                         <div className="flex justify-end gap-3 flex-wrap">
-                            <button onClick={() => setDeleteTarget(null)} className="px-5 py-2.5 text-sm font-semibold rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                            <button type="button" onClick={() => setDeleteTarget(null)} className="ui-btn-secondary">
                                 {t('common.cancel')}
                             </button>
-                            <button onClick={() => handleDelete(deleteTarget.id)} className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-2xl transition-colors shadow-sm">
+                            <button type="button" onClick={() => handleDelete(deleteTarget.id)} className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-2xl transition-colors shadow-sm">
                                 {t('common.delete')}
                             </button>
                         </div>
@@ -1314,10 +1340,10 @@ export default function FleetManagement() {
 
             {/* Document Preview Modal */}
             {previewDoc && (
-                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 md:p-8" onClick={() => setPreviewDoc(null)}>
-                    <div className="bg-white dark:bg-slate-900 w-full max-w-5xl h-[85vh] rounded-3xl flex flex-col shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-700" onClick={e => e.stopPropagation()}>
-                        <div className="flex justify-between items-center p-4 px-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 shrink-0">
-                            <h3 className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <div className="fixed inset-0 ui-sheet-backdrop z-[100] flex items-center justify-center p-4 md:p-8 overscroll-contain" onClick={() => setPreviewDoc(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet w-full max-w-5xl h-[85vh] rounded-[22px] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header flex justify-between items-center p-4 px-6 shrink-0">
+                            <h3 className="font-semibold text-[var(--ui-label)] flex items-center gap-2">
                                 <FileText className="w-4 h-4 text-blue-500"/> 
                                 {previewDoc.isMultiple 
                                     ? `${previewDoc.docs[previewDoc.currentIndex].name || 'Document'} (${previewDoc.currentIndex + 1} / ${previewDoc.docs.length})`
@@ -1365,7 +1391,7 @@ export default function FleetManagement() {
                             {(() => {
                                 const docUrl = previewDoc.isMultiple ? previewDoc.docs[previewDoc.currentIndex].url : previewDoc.url;
                                 const fullUrl = docUrl?.startsWith('http') ? docUrl : docUrl?.startsWith('/api') ? docUrl : `/api${docUrl}`;
-                                const isPdf = fullUrl?.toLowerCase().endsWith('.pdf');
+                                const isPdf = isPdfUrl(fullUrl);
                                 
                                 return isPdf ? (
                                     <iframe 
@@ -1388,20 +1414,21 @@ export default function FleetManagement() {
 
             {/* Daily Log Modal for Equipment */}
             {showLogModal && logEquipment && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 p-6" onClick={e => e.stopPropagation()}>
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4" onClick={() => setShowLogModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-md p-6" onClick={e => e.stopPropagation()}>
                         <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Pontaj Zilnic Utilaj: {logEquipment.name}</h2>
                         
                         <div className="space-y-4 mb-6">
                             <div>
                                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Dată</label>
-                                <input type="date" value={logForm.date} onChange={e => setLogForm(f => ({ ...f, date: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-2xl text-sm outline-none focus:border-blue-400" />
+                                <input type="date" value={logForm.date} onChange={e => setLogForm(f => ({ ...f, date: e.target.value }))} className="w-full px-3.5 py-2.5 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-2xl text-sm outline-none focus:border-[var(--tenant-accent)]" />
                             </div>
                             
                             <div>
                                 <label htmlFor="fleet-log-site" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Proiect / Șantier</label>
                                 <SearchableSelect
                                     id="fleet-log-site"
+                                    hideSearch={false}
                                     value={logForm.site_id}
                                     onChange={(val) => setLogForm(f => ({ ...f, site_id: val }))}
                                     placeholder="-- Neselectat --"
@@ -1416,6 +1443,7 @@ export default function FleetManagement() {
                                 <label htmlFor="fleet-log-operator" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Operator</label>
                                 <SearchableSelect
                                     id="fleet-log-operator"
+                                    hideSearch={false}
                                     value={logForm.operator_id}
                                     onChange={(val) => setLogForm(f => ({ ...f, operator_id: val }))}
                                     placeholder="-- Neselectat --"
@@ -1425,35 +1453,35 @@ export default function FleetManagement() {
                                 />
                             </div>
 
-                            <label className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-2xl cursor-pointer">
-                                <input type="checkbox" checked={logForm.is_used} onChange={e => setLogForm(f => ({ ...f, is_used: e.target.checked }))} className="w-5 h-5 text-blue-600 rounded" />
-                                <span className="text-sm font-semibold text-slate-800">Utilajat A Fost Folosit</span>
+                            <label className="ui-inset-card flex items-center gap-3 p-3 rounded-2xl cursor-pointer">
+                                <input type="checkbox" checked={logForm.is_used} onChange={e => setLogForm(f => ({ ...f, is_used: e.target.checked }))} className="w-5 h-5 rounded" />
+                                <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">Utilajul a fost folosit</span>
                             </label>
 
-                            <div className="flex gap-4 p-3 bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden">
+                            <div className="ui-inset-card flex gap-4 p-3 rounded-2xl overflow-hidden">
                                 <label className="flex items-center gap-3 cursor-pointer shrink-0">
-                                    <input type="checkbox" checked={logForm.refueled} onChange={e => setLogForm(f => ({ ...f, refueled: e.target.checked }))} className="w-5 h-5 text-emerald-600 rounded" />
-                                    <span className="text-sm font-semibold text-slate-800">Alimentat?</span>
+                                    <input type="checkbox" checked={logForm.refueled} onChange={e => setLogForm(f => ({ ...f, refueled: e.target.checked }))} className="w-5 h-5 rounded" />
+                                    <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">Alimentat?</span>
                                 </label>
                                 {logForm.refueled && (
                                     <div className="flex-1 flex gap-2 items-center">
-                                        <input type="number" min="0" step="0.1" value={logForm.refuel_liters} onChange={e => setLogForm(f => ({ ...f, refuel_liters: e.target.value }))} placeholder="0" className="w-full px-3 py-1.5 border border-slate-300 rounded-full text-sm" />
-                                        <span className="text-xs font-bold text-slate-500">Litri</span>
+                                        <input type="number" min="0" step="0.1" value={logForm.refuel_liters} onChange={e => setLogForm(f => ({ ...f, refuel_liters: e.target.value }))} placeholder="0" className="w-full px-3 py-1.5 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-full text-sm outline-none focus:border-[var(--tenant-accent)]" />
+                                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Litri</span>
                                     </div>
                                 )}
                             </div>
 
                             <div>
                                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Observații</label>
-                                <textarea value={logForm.notes} onChange={e => setLogForm(f => ({ ...f, notes: e.target.value }))} placeholder="Probleme tehnice, accidente..." rows={2} className="w-full px-3 py-2 border border-slate-200 rounded-2xl text-sm outline-none focus:border-blue-400 resize-none"></textarea>
+                                <textarea value={logForm.notes} onChange={e => setLogForm(f => ({ ...f, notes: e.target.value }))} placeholder="Probleme tehnice, accidente..." rows={2} className="w-full px-3.5 py-2.5 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-2xl text-sm outline-none focus:border-[var(--tenant-accent)] resize-none"></textarea>
                             </div>
                         </div>
 
-                        <div className="flex justify-end gap-3">
-                            <button onClick={() => setShowLogModal(false)} className="px-4 py-2 text-sm font-semibold rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors">
+                        <div className="flex justify-end gap-3 pt-2 border-t border-[var(--ui-separator)]">
+                            <button type="button" onClick={() => setShowLogModal(false)} className="ui-btn-secondary h-10 px-5">
                                 Anulează
                             </button>
-                            <button onClick={handleSaveLog} className="px-4 py-2 text-sm font-semibold rounded-2xl bg-blue-600 hover:bg-blue-700 text-white transition-colors">
+                            <button type="button" onClick={handleSaveLog} className="ui-btn-primary h-10 px-5">
                                 Salvează Pontaj
                             </button>
                         </div>
@@ -1463,17 +1491,17 @@ export default function FleetManagement() {
 
             {/* Document Upload Modal */}
             {showDocModal && (
-                <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 p-6" onClick={e => e.stopPropagation()}>
+                <div className="fixed inset-0 ui-sheet-backdrop z-[60] flex items-center justify-center p-4 overscroll-contain" onClick={() => { setShowDocModal(false); setEditingDocId(null); setDocForm({ name: '', expiry_date: '' }); }}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-md p-6" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingDocId ? 'Editează Document' : 'Adaugă Document'}</h2>
-                            <button onClick={() => { setShowDocModal(false); setEditingDocId(null); setDocForm({ name: '', expiry_date: '' }); }} className="p-1 hover:bg-slate-100 rounded-full"><X className="w-5 h-5 text-slate-400" /></button>
+                            <h2 className="text-lg font-bold text-[var(--ui-label)]">{editingDocId ? 'Editează Document' : 'Adaugă Document'}</h2>
+                            <button type="button" aria-label="Închide" onClick={() => { setShowDocModal(false); setEditingDocId(null); setDocForm({ name: '', expiry_date: '' }); }} className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full"><X className="w-5 h-5 text-slate-400" /></button>
                         </div>
                         
                         <div className="space-y-4 mb-6">
                             {!editingDocId && (
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Alege Fișierul *</label>
+                                    <label className="block text-sm font-semibold text-[var(--ui-label-secondary)] mb-1.5">Alege Fișierul *</label>
                                     <div className="relative group cursor-pointer">
                                         <input 
                                             type="file" 
@@ -1481,35 +1509,35 @@ export default function FleetManagement() {
                                             onChange={(e) => setDocFile(e.target.files[0])} 
                                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
                                         />
-                                        <div className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl transition-colors ${docFile ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 group-hover:bg-slate-100 dark:group-hover:bg-slate-700'}`}>
+                                        <div className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl transition-colors ${docFile ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] group-hover:bg-black/[0.04] dark:group-hover:bg-white/[0.06]'}`}>
                                             <UploadCloud className={`w-8 h-8 mb-2 ${docFile ? 'text-blue-500' : 'text-slate-400'}`} />
-                                            <p className={`text-sm font-semibold text-center ${docFile ? 'text-blue-700 dark:text-blue-400' : 'text-slate-600 dark:text-slate-400'}`}>
+                                            <p className={`text-sm font-semibold text-center ${docFile ? 'text-blue-700 dark:text-blue-400' : 'text-[var(--ui-label-secondary)]'}`}>
                                                 {docFile ? docFile.name : 'Apasă aici pentru a alege un document'}
                                             </p>
-                                            {!docFile && <p className="text-xs text-slate-400 mt-1">PDF sau Imagine, maxim 10 MB</p>}
+                                            {!docFile && <p className="text-xs text-[var(--ui-label-tertiary)] mt-1">PDF sau Imagine, maxim 10 MB</p>}
                                         </div>
                                     </div>
                                 </div>
                             )}
 
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Denumire Document (Opțional)</label>
-                                <input type="text" value={docForm.name} onChange={e => setDocForm(f => ({ ...f, name: e.target.value }))} placeholder="Ex: RCA Generali 2026" className="w-full px-3 py-2 border border-slate-200 rounded-2xl text-sm outline-none focus:border-blue-400" />
-                                <p className="text-[11px] text-slate-400 mt-1">Dacă lași gol, se va folosi numele original al fișierului.</p>
+                                <label className="block text-sm font-semibold text-[var(--ui-label-secondary)] mb-1.5">Denumire Document (Opțional)</label>
+                                <input type="text" value={docForm.name} onChange={e => setDocForm(f => ({ ...f, name: e.target.value }))} placeholder="Ex: RCA Generali 2026" className="w-full px-3 py-2 bg-[var(--ui-surface)] text-[var(--ui-label)] border border-[var(--ui-separator-strong)] rounded-2xl text-sm outline-none focus:border-[var(--tenant-accent)]" />
+                                <p className="text-[11px] text-[var(--ui-label-tertiary)] mt-1">Dacă lași gol, se va folosi numele original al fișierului.</p>
                             </div>
 
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Dată Expirare (Opțional)</label>
-                                <input type="date" value={docForm.expiry_date} onChange={e => setDocForm(f => ({ ...f, expiry_date: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-2xl text-sm outline-none focus:border-blue-400" />
-                                <p className="text-[11px] text-slate-400 mt-1">Vei primi alerte cu 30 de zile înainte de expirare.</p>
+                                <label className="block text-sm font-semibold text-[var(--ui-label-secondary)] mb-1.5">Dată Expirare (Opțional)</label>
+                                <input type="date" value={docForm.expiry_date} onChange={e => setDocForm(f => ({ ...f, expiry_date: e.target.value }))} className="w-full px-3 py-2 bg-[var(--ui-surface)] text-[var(--ui-label)] border border-[var(--ui-separator-strong)] rounded-2xl text-sm outline-none focus:border-[var(--tenant-accent)] [color-scheme:light] dark:[color-scheme:dark]" />
+                                <p className="text-[11px] text-[var(--ui-label-tertiary)] mt-1">Vei primi alerte cu 30 de zile înainte de expirare.</p>
                             </div>
                         </div>
 
                         <div className="flex justify-end gap-3">
-                            <button onClick={() => { setShowDocModal(false); setEditingDocId(null); setDocForm({ name: '', expiry_date: '' }); }} className="px-4 py-2 text-sm font-semibold rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors">
+                            <button type="button" onClick={() => { setShowDocModal(false); setEditingDocId(null); setDocForm({ name: '', expiry_date: '' }); }} className="ui-btn-secondary">
                                 Anulează
                             </button>
-                            <button onClick={editingDocId ? handleSaveDocEdit : handleUploadDoc} disabled={uploadingDoc || (!editingDocId && !docFile)} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white transition-colors">
+                            <button type="button" onClick={editingDocId ? handleSaveDocEdit : handleUploadDoc} disabled={uploadingDoc || (!editingDocId && !docFile)} className="ui-btn-primary flex items-center gap-2 disabled:opacity-50">
                                 {uploadingDoc && <Loader2 className="w-4 h-4 animate-spin" />}
                                 {editingDocId ? 'Salvează Modificări' : 'Salvează Document'}
                             </button>
@@ -1520,28 +1548,37 @@ export default function FleetManagement() {
 
             {/* Category Add / Edit Modal */}
             {showCatModal && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-200/50 dark:border-slate-800/50" onClick={e => e.stopPropagation()}>
-                        <div className="px-8 py-5 flex justify-between items-center border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+                <div className="fixed inset-0 ui-sheet-backdrop z-[60] flex items-center justify-center p-4" onClick={() => setShowCatModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header px-6 py-4 flex justify-between items-center shrink-0">
                             <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingCat ? 'Editează Categoria' : 'Adaugă Categorie'}</h2>
-                            <button onClick={() => setShowCatModal(false)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full"><X className="w-5 h-5 text-slate-400" /></button>
+                            <button type="button" onClick={() => setShowCatModal(false)} aria-label="Închide" className="w-8 h-8 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full flex items-center justify-center"><X className="w-5 h-5 text-slate-400" aria-hidden="true" /></button>
                         </div>
                         <div className="p-6 space-y-4">
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nume Categorie <span className="text-red-500">*</span></label>
-                                <input value={catForm.name} onChange={e => setCatForm(f => ({...f, name: e.target.value}))} placeholder="Ex: Macara Turn" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-2xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-400" />
+                                <label htmlFor="cat-name-input" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nume Categorie <span className="text-red-500">*</span></label>
+                                <input id="cat-name-input" value={catForm.name} onChange={e => setCatForm(f => ({...f, name: e.target.value}))} placeholder="Ex: Macara Turn" className="w-full px-3.5 py-2.5 border border-black/[0.12] dark:border-white/[0.14] rounded-2xl bg-white dark:bg-[#2c2c2e] text-slate-900 dark:text-white text-sm focus:outline-none focus:border-[var(--tenant-accent)]" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Grup</label>
-                                <select value={catForm.group} onChange={e => setCatForm(f => ({...f, group: e.target.value}))} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-2xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-400">
-                                    <option value="equipment">Utilaj / Echipament</option>
-                                    <option value="car">Mașină (Flotă Auto)</option>
-                                </select>
+                                <label htmlFor="cat-group-select" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Grup</label>
+                                <SearchableSelect
+                                    id="cat-group-select"
+                                    showEmptyOption={false}
+                                    allowClear={false}
+                                    value={catForm.group}
+                                    onChange={(val) => setCatForm(f => ({...f, group: val}))}
+                                    placeholder="Selectează grup..."
+                                    searchPlaceholder="Caută grup..."
+                                    options={[
+                                        { value: 'equipment', label: 'Utilaj / Echipament' },
+                                        { value: 'car', label: 'Mașină (Flotă Auto)' },
+                                    ]}
+                                />
                             </div>
-                            <div className="flex justify-end gap-3 pt-4">
-                                <button onClick={() => setShowCatModal(false)} className="px-4 py-2 text-sm font-semibold rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Anulează</button>
-                                <button onClick={handleSaveCat} disabled={savingCat} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white transition-colors">
-                                    {savingCat && <Loader2 className="w-4 h-4 animate-spin" />} Salvează
+                            <div className="flex justify-end gap-3 pt-4 border-t border-[var(--ui-separator)]">
+                                <button type="button" onClick={() => setShowCatModal(false)} className="ui-btn-secondary h-10 px-5">Anulează</button>
+                                <button type="button" onClick={handleSaveCat} disabled={savingCat} className="ui-btn-primary h-10 px-5 disabled:opacity-50">
+                                    {savingCat && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Salvează
                                 </button>
                             </div>
                         </div>

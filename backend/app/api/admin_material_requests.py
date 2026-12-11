@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models import MaterialRequest, Admin, WarehouseItem, WarehouseTransaction
 import json
 from app.api.admin_auth import get_current_admin
+from app.timezone import get_local_now
 from sqlalchemy.orm import joinedload
 
 router = APIRouter(prefix="/admin/material-requests", tags=["Admin - Necesar Materiale"])
@@ -108,8 +109,8 @@ def change_status(
         c.items_json = body.linked_items_json
         
     c.responded_by = current_admin.id
-    c.responded_at = datetime.utcnow()
-    c.updated_at = datetime.utcnow()
+    c.responded_at = get_local_now()
+    c.updated_at = get_local_now()
     
     db.commit()
     

@@ -5,14 +5,19 @@ export const useUIStore = create((set) => ({
     toast: null, // { message, type: 'success'|'error'|'info' }
     
     showDialog: (options) => set({ dialog: options }),
+    openDialog: (options) => set({ dialog: options }),
     closeDialog: () => set({ dialog: null }),
     
     showToast: (message, type = 'info') => {
-        set({ toast: { message, type } })
-        let timeout = setTimeout(() => {
+        const toastTypes = ['success', 'error', 'info', 'warning']
+        const isSwapped = toastTypes.includes(message) && typeof type === 'string' && !toastTypes.includes(type)
+        const resolvedMessage = isSwapped ? type : message
+        const resolvedType = isSwapped ? message : type
+        set({ toast: { message: resolvedMessage, type: resolvedType } })
+        setTimeout(() => {
             set((state) => {
                 // Only clear if the toast hasn't been replaced
-                if (state.toast?.message === message) {
+                if (state.toast?.message === resolvedMessage) {
                     return { toast: null }
                 }
                 return state

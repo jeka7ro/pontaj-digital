@@ -8,6 +8,7 @@ import Pagination from '../../components/Pagination'
 import QRPrintModal from '../../components/QRPrintModal'
 import QRScannerModal from '../../components/QRScannerModal'
 import SearchableSelect from '../../components/SearchableSelect'
+import { getTodayBerlin } from '../../lib/date'
 
 const MultiSelectDropdown = ({ options, selectedIds, onChange, placeholder, searchPlaceholder, displayFn }) => {
     const [isOpen, setIsOpen] = useState(false)
@@ -133,7 +134,7 @@ export default function WarehouseManagement() {
 
     // Form states
     const [itemForm, setItemForm] = useState({ name: '', category: 'SCULE', unit: 'buc', model: '', inventory_code: '', site_id: '' })
-    const [txForm, setTxForm] = useState({ quantity: '', date: new Date().toISOString().split('T')[0], assigned_to_user_ids: [], assigned_to_vehicle_ids: [], site_id: '', notes: '', file: null })
+    const [txForm, setTxForm] = useState({ quantity: '', date: getTodayBerlin(), assigned_to_user_ids: [], assigned_to_vehicle_ids: [], site_id: '', notes: '', file: null })
 
     // Transactions History Modal
     const [showHistoryModal, setShowHistoryModal] = useState(false)
@@ -144,7 +145,7 @@ export default function WarehouseManagement() {
     const [confirmReturnLoading, setConfirmReturnLoading] = useState(false)
 
     // Tool Check-Out Modal
-    const [toolModal, setToolModal] = useState({ isOpen: false, item: null, siteId: '', userId: '', date: new Date().toISOString().split('T')[0] })
+    const [toolModal, setToolModal] = useState({ isOpen: false, item: null, siteId: '', userId: '', date: getTodayBerlin() })
     const [isSubmittingTool, setIsSubmittingTool] = useState(false)
 
     // Kit / Accessories
@@ -356,7 +357,7 @@ export default function WarehouseManagement() {
                     // Dacă e Sculă (are serie/inventory_code) și utilizatorul are un șantier selectat, o trimitem automat pe acel șantier
                     await api.post(`/warehouse/items/${newItemId}/force-assign`, {
                         site_id: itemForm.site_id,
-                        date: new Date().toISOString().split('T')[0]
+                        date: getTodayBerlin()
                     })
                     showToast('Sculă creată și adăugată direct pe șantier', 'success')
                 } else if (itemForm.site_id) {
@@ -440,7 +441,7 @@ export default function WarehouseManagement() {
                 try {
                     setIsSubmittingTool(true)
                     await api.post(`/warehouse/items/${item.id}/checkin`, {
-                        date: new Date().toISOString().split('T')[0]
+                        date: getTodayBerlin()
                     })
                     showToast('Sculă primită în magazie', 'success')
                     fetchItems()
@@ -538,7 +539,7 @@ export default function WarehouseManagement() {
             setEditingTx(existingTx)
             setTxForm({
                 quantity: existingTx.quantity,
-                date: existingTx.date || new Date().toISOString().split('T')[0],
+                date: existingTx.date || getTodayBerlin(),
                 assigned_to_user_ids: existingTx.assigned_to_user_id ? [existingTx.assigned_to_user_id] : [],
                 assigned_to_vehicle_ids: existingTx.assigned_to_vehicle_id ? [existingTx.assigned_to_vehicle_id] : [],
                 site_id: existingTx.site_id || '',
@@ -547,7 +548,7 @@ export default function WarehouseManagement() {
             })
         } else {
             setEditingTx(null)
-            setTxForm({ quantity: '', date: new Date().toISOString().split('T')[0], assigned_to_user_ids: [], assigned_to_vehicle_ids: [], site_id: '', notes: '', file: null })
+            setTxForm({ quantity: '', date: getTodayBerlin(), assigned_to_user_ids: [], assigned_to_vehicle_ids: [], site_id: '', notes: '', file: null })
         }
         setShowTxModal(true)
     }
@@ -558,7 +559,7 @@ export default function WarehouseManagement() {
             const res = await api.get(`/warehouse/items/${itemId}`);
             if (res.data) {
                 if (res.data.inventory_code && !res.data.current_holder_id && !res.data.current_site_id) {
-                    setToolModal({ isOpen: true, item: res.data, siteId: '', userId: '', date: new Date().toISOString().split('T')[0] });
+                    setToolModal({ isOpen: true, item: res.data, siteId: '', userId: '', date: getTodayBerlin() });
                 } else if (res.data.inventory_code && (res.data.current_holder_id || res.data.current_site_id)) {
                     handleCheckIn(res.data);
                 } else {
@@ -582,7 +583,7 @@ export default function WarehouseManagement() {
         const ws = XLSX.utils.json_to_sheet(dataToExport)
         const wb = XLSX.utils.book_new()
         XLSX.utils.book_append_sheet(wb, ws, "Stoc")
-        XLSX.writeFile(wb, `Stoc_${activeTab}_${new Date().toISOString().split('T')[0]}.xlsx`)
+        XLSX.writeFile(wb, `Stoc_${activeTab}_${getTodayBerlin()}.xlsx`)
     }
 
     // Filtering & Pagination for Items
@@ -850,7 +851,7 @@ export default function WarehouseManagement() {
                                                     await api.post(`/warehouse/items/${historyItem.id}/force-assign`, {
                                                         user_id: assignUserId || null,
                                                         site_id: assignSiteId || null,
-                                                        date: new Date().toISOString().split('T')[0]
+                                                        date: getTodayBerlin()
                                                     })
                                                     showToast('Detinatorul actualizat!', 'success')
                                                     setShowAssignPanel(false)
@@ -1318,7 +1319,7 @@ export default function WarehouseManagement() {
                                                             </button>
                                                         ) : (
                                                             <button 
-                                                                onClick={(e) => { e.stopPropagation(); setToolModal({ isOpen: true, item, siteId: '', userId: '', date: new Date().toISOString().split('T')[0] }); }} 
+                                                                onClick={(e) => { e.stopPropagation(); setToolModal({ isOpen: true, item, siteId: '', userId: '', date: getTodayBerlin() }); }} 
                                                                 className={`flex items-center justify-center px-3 h-8 rounded-full border border-blue-200 dark:border-blue-800 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors text-xs font-bold ${item.is_defective ? 'opacity-50 cursor-not-allowed' : ''}`}
                                                                 title="Repartizare"
                                                                 disabled={item.is_defective}
@@ -1405,22 +1406,24 @@ export default function WarehouseManagement() {
 
         {/* CONFIRM MODAL */}
             {confirmModal.isOpen && (
-                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-sm shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden transform scale-100 opacity-100 transition-all">
+                <div className="fixed inset-0 ui-sheet-backdrop z-[100] flex items-center justify-center p-4 overscroll-contain" onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
                         <div className="p-6 text-center">
                             <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
                                 <Trash2 className="w-8 h-8 text-red-600 dark:text-red-500" />
                             </div>
-                            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{confirmModal.title}</h3>
-                            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">{confirmModal.message}</p>
+                            <h3 className="text-xl font-bold text-[var(--ui-label)] mb-2">{confirmModal.title}</h3>
+                            <p className="text-[var(--ui-label-secondary)] text-sm mb-6">{confirmModal.message}</p>
                             <div className="flex gap-3 justify-center">
                                 <button
+                                    type="button"
                                     onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })}
-                                    className="px-5 h-10 rounded-full text-sm font-bold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
+                                    className="ui-btn-secondary"
                                 >
                                     Anulează
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={() => {
                                         if (confirmModal.onConfirm) confirmModal.onConfirm();
                                         setConfirmModal({ ...confirmModal, isOpen: false });
@@ -1662,22 +1665,22 @@ export default function WarehouseManagement() {
             )}
              {/* TRANSACTION MODAL */}
             {showTxModal && selectedItem && (
-                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh]">
-                        <div className={`px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between rounded-t-2xl shrink-0 ${txType === 'IN' ? 'bg-blue-50/50 dark:bg-blue-900/10' : 'bg-orange-50/50 dark:bg-orange-900/10'}`}>
-                            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain" onClick={() => setShowTxModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-lg flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+                        <div className={`ui-sheet-header px-6 py-5 flex items-center justify-between rounded-t-[22px] shrink-0 ${txType === 'IN' ? 'bg-blue-50/50 dark:bg-blue-900/15' : 'bg-orange-50/50 dark:bg-orange-900/15'}`}>
+                            <h2 className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2">
                                 {txType === 'IN' ? <ArrowDownRight className="w-5 h-5 text-blue-600" /> : <ArrowUpRight className="w-5 h-5 text-orange-600" />}
                                 {editingTx ? 'Modifică Tranzacție' : (txType === 'IN' ? 'Intrare Stoc' : 'Ieșire Stoc')}
-                                <span className="text-sm font-normal text-slate-500 ml-2 block truncate">
+                                <span className="text-sm font-normal text-[var(--ui-label-secondary)] ml-2 block truncate">
                                     {selectedItem?.name}
                                 </span>
                             </h2>
-                            <button onClick={() => setShowTxModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <button type="button" aria-label="Închide" onClick={() => setShowTxModal(false)} className="text-slate-400 hover:text-[var(--ui-label)] p-1 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors">
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <div className="p-6 overflow-y-visible rounded-b-2xl custom-scrollbar bg-slate-50/50 dark:bg-slate-900/50">
+                        <div className="p-6 overflow-y-visible rounded-b-[22px] custom-scrollbar">
                             <form onSubmit={handleSaveTx} className="space-y-4">
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
@@ -1793,14 +1796,14 @@ export default function WarehouseManagement() {
 
             {/* MODAL: Atașare Accesoriu Kit */}
             {showAccessoryModal && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[80vh]">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain" onClick={() => setShowAccessoryModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-lg overflow-hidden flex flex-col max-h-[80vh]" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header flex items-center justify-between px-6 py-4">
                             <div className="flex items-center gap-2">
                                 <Link2 className="w-5 h-5 text-blue-600" />
-                                <h3 className="text-base font-bold text-slate-900 dark:text-white">Atașează Accesoriu</h3>
+                                <h3 className="text-base font-bold text-[var(--ui-label)]">Atașează Accesoriu</h3>
                             </div>
-                            <button onClick={() => setShowAccessoryModal(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <button type="button" aria-label="Închide" onClick={() => setShowAccessoryModal(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors">
                                 <X className="w-4 h-4 text-slate-500" />
                             </button>
                         </div>

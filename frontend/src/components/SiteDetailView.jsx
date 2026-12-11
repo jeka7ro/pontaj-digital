@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Calendar, Building2, Car, MapPin, Package, Users, Camera, ArrowLeft, Loader2, X, Clock, CheckSquare } from 'lucide-react'
 import api from '../lib/api'
+import { resolveMediaUrl } from '../lib/media'
 
 export default function SiteDetailView({ site, onBack }) {
     const [data, setData] = useState(null)
@@ -398,7 +399,7 @@ export default function SiteDetailView({ site, onBack }) {
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     {data.photos.map(p => (
                                         <div key={p.id} className="relative group rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
-                                            <img src={p.photo_path} alt="Site" className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
+                                            <img src={resolveMediaUrl(p.photo_path)} alt="Site" className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
                                             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-3">
                                                 <p className="text-white text-xs font-medium">{new Date(p.created_at).toLocaleString('ro-RO')}</p>
                                                 <p className="text-slate-300 text-xs truncate">de {p.uploader_name}</p>

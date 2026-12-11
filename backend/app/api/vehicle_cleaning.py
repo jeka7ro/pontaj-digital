@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List, Optional
 from datetime import datetime
 import json
@@ -11,6 +11,7 @@ from app.models import VehicleCleaningSession, Vehicle, User, VehicleUserAssignm
 from app.api.auth import get_current_user
 from app.api.admin_auth import get_current_admin
 from app.storage import upload_file
+from app.timezone import get_local_now
 
 router = APIRouter(tags=["vehicle-cleaning"])
 
@@ -44,6 +45,13 @@ async def submit_cleaning_session(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    vehicle = db.query(Vehicle).filter(
+        Vehicle.id == vehicle_id,
+        Vehicle.organization_id == current_user.organization_id,
+    ).first()
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Vehicul negasit")
+
     try:
         photos_data = json.loads(photos)
     except:
@@ -57,7 +65,7 @@ async def submit_cleaning_session(
             
             # Simple path generation
             file_id = str(uuid.uuid4())
-            path = f"cleaning_photos/{current_user.organization_id}/{datetime.now().strftime('%Y/%m')}/{file_id}{ext}"
+            path = f"cleaning_photos/{current_user.organization_id}/{get_local_now().strftime('%Y/%m')}/{file_id}{ext}"
             
             url = upload_file(content, path, file.content_type)
             uploaded_urls[file.filename] = url
@@ -85,7 +93,9 @@ def get_worker_cleaning_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    sessions = db.query(VehicleCleaningSession).filter(
+    sessions = db.query(VehicleCleaningSession).options(
+        joinedload(VehicleCleaningSession.vehicle)
+    ).filter(
         VehicleCleaningSession.user_id == current_user.id
     ).order_by(VehicleCleaningSession.created_at.desc()).all()
     
@@ -105,7 +115,10 @@ def get_cleaning_sessions(
     db: Session = Depends(get_db),
     admin = Depends(get_current_admin)
 ):
-    sessions = db.query(VehicleCleaningSession).filter(
+    sessions = db.query(VehicleCleaningSession).options(
+        joinedload(VehicleCleaningSession.vehicle),
+        joinedload(VehicleCleaningSession.user),
+    ).filter(
         VehicleCleaningSession.organization_id == admin.organization_id
     ).order_by(VehicleCleaningSession.created_at.desc()).all()
     

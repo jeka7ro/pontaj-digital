@@ -3,11 +3,13 @@ import api from '../../lib/api'
 import { Calendar, Clock, Users, Coffee, Building2, Activity, RefreshCw, CheckCircle, Loader2, Timer, Image, X, ChevronLeft, ChevronRight, Phone, Mail, MapPin, FileText, ArrowLeft, FileDown, FileSpreadsheet, Search, AlertTriangle, ChevronDown, ChevronUp, UserX } from 'lucide-react'
 import DataTable from '../../components/DataTable'
 import { useTranslation } from 'react-i18next'
+import { useUIStore } from '../../store/uiStore'
+import { formatDateBerlin, getTodayBerlin } from '../../lib/date'
 
 const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || ''
 
 // Date helpers
-function toISO(d) { return d.toISOString().split('T')[0] }
+function toISO(d) { return formatDateBerlin(d) }
 function startOfWeek(d) {
     const day = d.getDay()
     const diff = d.getDate() - day + (day === 0 ? -6 : 1)
@@ -25,9 +27,10 @@ const PERIOD_PRESETS = [
 
 export default function TimesheetApprovalPage() {
     const { t } = useTranslation()
+    const { showDialog } = useUIStore()
     const [workers, setWorkers] = useState([])
     const [loading, setLoading] = useState(true)
-    const today = new Date().toISOString().split('T')[0]
+    const today = getTodayBerlin()
     const [dateFrom, setDateFrom] = useState(today)
     const [dateTo, setDateTo] = useState(today)
     const [activePeriod, setActivePeriod] = useState('today')
@@ -173,7 +176,7 @@ export default function TimesheetApprovalPage() {
 
     const fetchPhotos = async () => {
         try {
-            const res = await api.get('/site-photos/admin', { params: { target_date: dateFrom } })
+            const res = await api.get('/site-photos', { params: { target_date: dateFrom, per_page: 50 } })
             setPhotos(res.data?.photos || [])
         } catch (e) { console.error('Photos fetch error:', e) }
     }
@@ -387,7 +390,7 @@ export default function TimesheetApprovalPage() {
                                 link.remove()
                                 window.URL.revokeObjectURL(url)
                             } catch (error) {
-                                openDialog({ type: 'danger', title: 'Eroare Export', message: 'Eroare la export: ' + (error.response?.data?.detail || error.message), confirmText: 'OK', cancelText: null })
+                                showDialog({ type: 'danger', title: 'Eroare Export', message: 'Eroare la export: ' + (error.response?.data?.detail || error.message), confirmText: 'OK', cancelText: null })
                             }
                         }}
                         className="flex items-center gap-1.5 px-5 h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-all whitespace-nowrap"
@@ -512,12 +515,12 @@ export default function TimesheetApprovalPage() {
                         {photos.map(photo => (
                             <div key={photo.id} className="relative group aspect-square rounded-2xl overflow-hidden border border-black/[0.08] dark:border-white/[0.12] cursor-pointer hover:shadow-md transition-shadow"
                                 onClick={() => { setSelectedPhoto(photo); setShowPhotoModal(true) }}>
-                                <img src={`${API_BASE}${photo.url}`} alt={photo.description || 'Poză'} className="w-full h-full object-cover" loading="lazy"
+                                <img src={photo.photo_path?.startsWith('http') ? photo.photo_path : `${API_BASE}${photo.photo_path || ''}`} alt={photo.description || 'Poză'} className="w-full h-full object-cover" loading="lazy"
                                     onError={(e) => { e.target.style.display = 'none' }} />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                                     <div className="absolute bottom-1.5 left-1.5 right-1.5">
-                                        <p className="text-white text-[10px] font-medium truncate">{photo.uploaded_by_name}</p>
-                                        <p className="text-white/70 text-[9px]">{photo.site_name} • {new Date(photo.uploaded_at).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' })}</p>
+                                        <p className="text-white text-[10px] font-medium truncate">{photo.uploader_name}</p>
+                                        <p className="text-white/70 text-[9px]">{photo.site_name} • {photo.created_at ? new Date(photo.created_at).toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin',  hour: '2-digit', minute: '2-digit' }) : ''}</p>
                                     </div>
                                 </div>
                             </div>
@@ -530,10 +533,10 @@ export default function TimesheetApprovalPage() {
             {showPhotoModal && selectedPhoto && (
                 <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[90] flex items-center justify-center p-4 overscroll-contain" onClick={() => setShowPhotoModal(false)}>
                     <div className="relative max-w-3xl w-full" onClick={e => e.stopPropagation()}>
-                        <img src={`${API_BASE}${selectedPhoto.url}`} alt="" className="w-full rounded-[24px] max-h-[80vh] object-contain bg-black" />
+                        <img src={selectedPhoto.photo_path?.startsWith('http') ? selectedPhoto.photo_path : `${API_BASE}${selectedPhoto.photo_path || ''}`} alt="" className="w-full rounded-[24px] max-h-[80vh] object-contain bg-black" />
                         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6 rounded-b-[24px]">
-                            <p className="text-white text-base font-medium">{selectedPhoto.uploaded_by_name}</p>
-                            <p className="text-white/70 text-sm">{selectedPhoto.site_name} • {new Date(selectedPhoto.uploaded_at).toLocaleString('ro-RO')}</p>
+                            <p className="text-white text-base font-medium">{selectedPhoto.uploader_name}</p>
+                            <p className="text-white/70 text-sm">{selectedPhoto.site_name} • {selectedPhoto.created_at ? new Date(selectedPhoto.created_at).toLocaleString('ro-RO') : ''}</p>
                             {selectedPhoto.description && <p className="text-white/80 text-sm mt-1">{selectedPhoto.description}</p>}
                         </div>
                         <button type="button" aria-label="Închide" onClick={() => setShowPhotoModal(false)} className="absolute top-3 right-3 p-2 bg-black/50 text-white rounded-full hover:bg-black/70"><X className="w-5 h-5" aria-hidden="true" /></button>

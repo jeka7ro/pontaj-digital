@@ -36,6 +36,12 @@ def get_daily_km(
     current_admin: Admin = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
+    v = db.query(Vehicle).filter(
+        Vehicle.id == vehicle_id,
+        Vehicle.organization_id == current_admin.organization_id
+    ).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Vehicul negasit")
     entries = db.query(VehicleDailyKm).filter(
         VehicleDailyKm.vehicle_id == vehicle_id
     ).order_by(VehicleDailyKm.date.desc(), VehicleDailyKm.created_at.desc()).all()

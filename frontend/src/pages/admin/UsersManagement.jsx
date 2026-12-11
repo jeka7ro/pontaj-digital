@@ -8,6 +8,8 @@ import AvatarCropModal from '../../components/AvatarCropModal'
 import UserEvaluationsTab from '../../components/users/UserEvaluationsTab'
 import Pagination from '../../components/Pagination'
 import useViewPreferencesStore from '../../store/viewPreferencesStore'
+import SearchableSelect from '../../components/SearchableSelect'
+import { resolveMediaUrl } from '../../lib/media'
 
 const PAGE_ID = 'admin-users'
 const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || ''
@@ -432,7 +434,7 @@ export default function UsersManagement() {
                                                 title="Schimbă poza (doar Adminii autorizați)"
                                             >
                                                 {user.avatar_path ? (
-                                                    <img src={`${API_BASE}${user.avatar_path}`} alt="" className="w-10 h-12 rounded-2xl object-cover object-[center_20%] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 relative z-0 hover:z-50 transition-transform duration-200 hover:scale-[1.8] hover:shadow-2xl" onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }} />
+                                                    <img src={user.avatar_path?.startsWith('http') ? user.avatar_path : `${API_BASE}${user.avatar_path}`} alt="" className="w-10 h-12 rounded-2xl object-cover object-[center_20%] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 relative z-0 hover:z-50 transition-transform duration-200 hover:scale-[1.8] hover:shadow-2xl" onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }} />
                                                 ) : null}
                                                 <div className={`w-10 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/30 items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-sm ring-1 ring-blue-200 dark:ring-blue-800 shrink-0 ${user.avatar_path ? 'hidden' : 'flex'} group-hover:bg-blue-200 dark:group-hover:bg-blue-800/50 transition-colors`}>
                                                     {(user.last_name?.charAt(0) || '') + (user.first_name?.charAt(0) || '')}
@@ -643,7 +645,7 @@ export default function UsersManagement() {
                                     {editingUser?.id_card_path && !idCardFile && (
                                         <div className="mt-2 text-xs text-slate-500 flex items-center gap-1.5">
                                             <FileText className="w-4 h-4 text-slate-400" />
-                                            <a href={`${editingUser.id_card_path}`} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+                                            <a href={resolveMediaUrl(editingUser.id_card_path)} target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">
                                                 Vezi documentul încărcat anterior
                                             </a>
                                         </div>
@@ -693,11 +695,16 @@ export default function UsersManagement() {
                             <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
                                 <div className="grid grid-cols-2 gap-4 mt-3">
                                     <div>
-                                        <label className={labelCls}>Rol *</label>
-                                        <select value={formData.role_id} onChange={e => setFormData({ ...formData, role_id: e.target.value })} className={inputCls}>
-                                            <option value="">Selectează rol...</option>
-                                            {roles.filter(r => r.name === 'Administrator').map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-                                        </select>
+                                        <label htmlFor="user-role-select" className={labelCls}>Rol *</label>
+                                        <SearchableSelect
+                                            id="user-role-select"
+                                            value={formData.role_id}
+                                            onChange={(val) => setFormData({ ...formData, role_id: val })}
+                                            placeholder="Selectează rol..."
+                                            emptyLabel="Selectează rol..."
+                                            searchPlaceholder="Caută rol..."
+                                            options={roles.filter(r => r.name === 'Administrator').map(r => ({ value: r.id, label: r.name }))}
+                                        />
                                     </div>
                                     {editingUser && (
                                         <div className="flex items-center mt-6">

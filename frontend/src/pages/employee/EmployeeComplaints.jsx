@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { MessageSquareWarning, Plus, ChevronLeft, Send, Loader2, CheckCircle, Clock, AlertCircle, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
+import { useUIStore } from '../../store/uiStore'
 
 const STATUS_CONFIG = {
     open:      { label: 'Deschisă',   icon: AlertCircle,  cls: 'bg-blue-100 text-blue-700' },
@@ -12,6 +13,7 @@ const STATUS_CONFIG = {
 
 export default function EmployeeComplaints() {
     const navigate = useNavigate()
+    const { showToast } = useUIStore()
     const [complaints, setComplaints] = useState([])
     const [loading, setLoading] = useState(true)
     const [showForm, setShowForm] = useState(false)
@@ -49,6 +51,9 @@ export default function EmployeeComplaints() {
                 photo_url = uploadRes.data.photo_url
             } catch (err) {
                 console.error("Failed to upload photo", err)
+                showToast('Eroare la încărcarea pozei.', 'error')
+                setSubmitting(false)
+                return
             }
         }
         
@@ -63,7 +68,9 @@ export default function EmployeeComplaints() {
             setSuccessMsg('Sesizarea a fost trimisă cu succes!')
             setTimeout(() => setSuccessMsg(''), 4000)
             fetchComplaints()
-        } catch { /* silent */ }
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Eroare la trimiterea sesizării.', 'error')
+        }
         finally { setSubmitting(false) }
     }
 

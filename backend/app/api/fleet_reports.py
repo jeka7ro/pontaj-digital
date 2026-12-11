@@ -64,34 +64,70 @@ def generate_fleet_report(
     v_query = db.query(Vehicle).filter(Vehicle.organization_id == current_admin.organization_id)
     if filters.vehicle_id:
         v_query = v_query.filter(Vehicle.id == filters.vehicle_id)
-    
+
     vehicles = v_query.all()
+    if not vehicles:
+        return []
+
+    filtered_site = None
+    if filters.site_id:
+        filtered_site = db.query(ConstructionSite).filter(
+            ConstructionSite.id == filters.site_id,
+            ConstructionSite.organization_id == current_admin.organization_id
+        ).first()
+        if not filtered_site:
+            raise HTTPException(status_code=404, detail="Șantier negăsit")
+
+    from calendar import monthrange
+    last_day = monthrange(year, month)[1]
+    month_start = date(year, month, 1)
+    month_end = date(year, month, last_day)
+
+    vehicle_ids = [v.id for v in vehicles]
+
+    f_query = db.query(VehicleFuelEntry).filter(
+        VehicleFuelEntry.vehicle_id.in_(vehicle_ids),
+        VehicleFuelEntry.date >= month_start,
+        VehicleFuelEntry.date <= month_end
+    )
+    if filters.site_id:
+        f_query = f_query.filter(VehicleFuelEntry.site_id == filters.site_id)
+    if filters.supplier and filters.supplier.lower() != 'toate':
+        f_query = f_query.filter(func.lower(VehicleFuelEntry.supplier) == filters.supplier.lower())
+
+    fuel_by_vehicle: Dict[str, list] = {}
+    for fe in f_query.all():
+        fuel_by_vehicle.setdefault(fe.vehicle_id, []).append(fe)
+
+    k_query = db.query(VehicleDailyKm).filter(
+        VehicleDailyKm.vehicle_id.in_(vehicle_ids),
+        VehicleDailyKm.date >= month_start,
+        VehicleDailyKm.date <= month_end
+    )
+    if filters.site_id:
+        k_query = k_query.filter(VehicleDailyKm.site_id == filters.site_id)
+
+    km_by_vehicle: Dict[str, list] = {}
+    km_site_ids = set()
+    for ke in k_query.all():
+        km_by_vehicle.setdefault(ke.vehicle_id, []).append(ke)
+        if ke.site_id:
+            km_site_ids.add(ke.site_id)
+
+    sites_map = {}
+    if not filters.site_id and km_site_ids:
+        sites_map = {
+            s.id: s.name
+            for s in db.query(ConstructionSite).filter(
+                ConstructionSite.id.in_(list(km_site_ids)),
+                ConstructionSite.organization_id == current_admin.organization_id
+            ).all()
+        }
+
     results = []
-
     for v in vehicles:
-        # Filter fuel entries
-        f_query = db.query(VehicleFuelEntry).filter(
-            VehicleFuelEntry.vehicle_id == v.id,
-            func.extract('year', VehicleFuelEntry.date) == year,
-            func.extract('month', VehicleFuelEntry.date) == month
-        )
-        if filters.site_id:
-            f_query = f_query.filter(VehicleFuelEntry.site_id == filters.site_id)
-        if filters.supplier and filters.supplier.lower() != 'toate':
-            f_query = f_query.filter(func.lower(VehicleFuelEntry.supplier) == filters.supplier.lower())
-        
-        fuel_entries = f_query.all()
-
-        # Filter km entries
-        k_query = db.query(VehicleDailyKm).filter(
-            VehicleDailyKm.vehicle_id == v.id,
-            func.extract('year', VehicleDailyKm.date) == year,
-            func.extract('month', VehicleDailyKm.date) == month
-        )
-        if filters.site_id:
-            k_query = k_query.filter(VehicleDailyKm.site_id == filters.site_id)
-        
-        km_entries = k_query.all()
+        fuel_entries = fuel_by_vehicle.get(v.id, [])
+        km_entries = km_by_vehicle.get(v.id, [])
 
         # Aggregate data (separately per currency so mixed EUR/RON/HUF totals never collide)
         km_driven = sum(k.km_driven for k in km_entries)
@@ -127,22 +163,15 @@ def generate_fleet_report(
         )
 
         # Try to guess primary site if not filtered
-        primary_site_name = None
-        if filters.site_id:
-            site = db.query(ConstructionSite).filter(ConstructionSite.id == filters.site_id).first()
-            if site:
-                primary_site_name = site.name
-        else:
-            # Most frequent site from km logs
+        primary_site_name = filtered_site.name if filtered_site else None
+        if not filtered_site:
             site_freq = {}
             for k in km_entries:
                 if k.site_id:
                     site_freq[k.site_id] = site_freq.get(k.site_id, 0) + 1
             if site_freq:
                 top_site_id = max(site_freq, key=site_freq.get)
-                site = db.query(ConstructionSite).filter(ConstructionSite.id == top_site_id).first()
-                if site:
-                    primary_site_name = site.name
+                primary_site_name = sites_map.get(top_site_id)
 
         # For driver_name, we can try to look at VehicleUserAssignment but that's current.
         # We can leave it as "Multipli" or empty, or pick the first assigned user.

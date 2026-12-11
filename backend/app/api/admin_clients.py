@@ -7,6 +7,7 @@ from datetime import datetime
 from app.database import get_db
 from app.models import Client, Admin
 from app.api.admin_auth import get_current_admin
+from app.timezone import get_local_now
 
 router = APIRouter()
 
@@ -94,7 +95,7 @@ def update_client(
     for field, value in update_data.items():
         setattr(client, field, value)
         
-    client.updated_at = datetime.utcnow()
+    client.updated_at = get_local_now()
     
     db.commit()
     db.refresh(client)
@@ -123,7 +124,7 @@ def delete_client(
     if sites_using_client:
         # Instead of deleting, just deactivate
         client.is_active = False
-        client.updated_at = datetime.utcnow()
+        client.updated_at = get_local_now()
         db.commit()
         return None
         

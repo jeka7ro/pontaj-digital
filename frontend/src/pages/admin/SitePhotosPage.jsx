@@ -13,7 +13,7 @@ const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || ''
 
 export default function SitePhotosPage() {
     const { t } = useTranslation()
-    const { openDialog } = useUIStore()
+    const { showDialog } = useUIStore()
     const [photos, setPhotos] = useState([])
     const [loading, setLoading] = useState(true)
     const [page, setPage] = useState(1)
@@ -50,7 +50,7 @@ export default function SitePhotosPage() {
     }, [])
 
     const handleDelete = async (id) => {
-        openDialog({
+        showDialog({
             type: 'danger',
             title: t('common.delete_photo'),
             message: t('photos.delete_single_confirm'),
@@ -67,7 +67,7 @@ export default function SitePhotosPage() {
 
     const handleBulkDelete = async () => {
         if (selected.size === 0) return
-        openDialog({
+        showDialog({
             type: 'danger',
             title: 'Șterge Poze Selectate',
             message: t('photos.delete_multiple_confirm', { count: selected.size }),
@@ -145,13 +145,15 @@ export default function SitePhotosPage() {
                 </div>
 
                 {/* Toolbar */}
-                <div className="bg-white rounded-2xl shadow-sm p-4 mb-6">
+                <div className="ui-card rounded-2xl p-4 mb-6">
                     <div className="flex items-center justify-between flex-wrap gap-3">
                         <div className="flex items-center gap-3 flex-wrap">
                             {/* Site filter */}
                             <div className="flex items-center gap-2 min-w-[200px]">
                                 <Filter className="w-4 h-4 text-slate-400 shrink-0" />
                                 <SearchableSelect
+                                    autoWidth
+                                    hideSearch={false}
                                     value={siteFilter}
                                     onChange={(val) => { setSiteFilter(val); setPage(1) }}
                                     placeholder="Toate șantierele"
@@ -165,7 +167,7 @@ export default function SitePhotosPage() {
                             {/* Select all */}
                             <button
                                 onClick={toggleSelectAll}
-                                className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-2xl transition-colors"
+                                className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] rounded-2xl transition-colors"
                             >
                                 {selected.size === photos.length && photos.length > 0
                                     ? <CheckSquare className="w-4 h-4 text-violet-500" />
@@ -175,19 +177,19 @@ export default function SitePhotosPage() {
 
                             {/* Bulk actions */}
                             {selected.size > 0 && (
-                                <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-                                    <span className="text-xs font-semibold text-violet-600 bg-violet-50 px-2 py-1 rounded-full">
+                                <div className="flex items-center gap-2 pl-2 border-l border-[var(--ui-separator)]">
+                                    <span className="text-xs font-semibold text-violet-600 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/50 px-2 py-1 rounded-full">
                                         {selected.size} selectate
                                     </span>
                                     <button
                                         onClick={handleBulkDownload}
-                                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-blue-50 text-blue-600 rounded-2xl hover:bg-blue-100 transition-colors"
+                                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-300 rounded-2xl hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
                                     >
                                         <Download className="w-3.5 h-3.5" /> Descarcă
                                     </button>
                                     <button
                                         onClick={handleBulkDelete}
-                                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-red-50 text-red-600 rounded-2xl hover:bg-red-100 transition-colors"
+                                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-300 rounded-2xl hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
                                     >
                                         <Trash2 className="w-3.5 h-3.5" /> Șterge
                                     </button>
@@ -196,16 +198,20 @@ export default function SitePhotosPage() {
                         </div>
 
                         {/* View toggle */}
-                        <div className="flex items-center bg-slate-100 rounded-2xl p-0.5">
+                        <div className="ui-segmented">
                             <button
+                                type="button"
                                 onClick={() => setViewMode('grid')}
-                                className={`p-2 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white shadow-sm text-violet-600' : 'text-slate-400 hover:text-slate-600'}`}
+                                aria-label="Vizualizare grilă"
+                                className={`ui-segment ${viewMode === 'grid' ? 'ui-segment-active' : ''}`}
                             >
                                 <Grid3X3 className="w-4 h-4" />
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setViewMode('list')}
-                                className={`p-2 rounded-md transition-colors ${viewMode === 'list' ? 'bg-white shadow-sm text-violet-600' : 'text-slate-400 hover:text-slate-600'}`}
+                                aria-label="Vizualizare listă"
+                                className={`ui-segment ${viewMode === 'list' ? 'ui-segment-active' : ''}`}
                             >
                                 <List className="w-4 h-4" />
                             </button>
@@ -219,21 +225,31 @@ export default function SitePhotosPage() {
                         <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
                     </div>
                 ) : photos.length === 0 ? (
-                    <div className="bg-white rounded-2xl shadow-sm p-16 text-center">
-                        <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <div className="ui-card rounded-2xl p-16 text-center">
+                        <div className="w-16 h-16 bg-black/[0.05] dark:bg-white/[0.06] rounded-full flex items-center justify-center mx-auto mb-4">
                             <ImageIcon className="w-8 h-8 text-slate-400" />
                         </div>
-                        <p className="text-lg font-semibold text-slate-600">{t('photos.no_photos_yet')}</p>
+                        <p className="text-lg font-semibold text-slate-600 dark:text-slate-300">{t('photos.no_photos_yet')}</p>
                         <p className="text-sm text-slate-400 mt-1">{t('photos.no_photos_yet_desc')}</p>
                     </div>
                 ) : viewMode === 'grid' ? (
                     /* ─── GRID VIEW ─── */
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         {photos.map(photo => (
-                            <div key={photo.id} className={`bg-white rounded-2xl shadow-sm overflow-hidden group hover:shadow-lg transition-all ${selected.has(photo.id) ? 'ring-2 ring-violet-500 ring-offset-2' : ''}`}>
+                            <div key={photo.id} className={`ui-card rounded-2xl overflow-hidden group hover:shadow-lg transition-all ${selected.has(photo.id) ? 'ring-2 ring-[var(--tenant-accent)] ring-offset-2' : ''}`}>
                                 {/* Image */}
-                                <div className="aspect-[4/3] bg-slate-100 relative cursor-pointer overflow-hidden" onClick={() => setLightbox(photo)}>
-                                    <img src={getPhotoUrl(photo)} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+                                <div className="aspect-[4/3] bg-black/[0.05] dark:bg-white/[0.04] relative cursor-pointer overflow-hidden flex items-center justify-center" onClick={() => setLightbox(photo)}>
+                                    <ImageIcon className="w-8 h-8 text-slate-400/70 hidden fallback-icon" aria-hidden="true" />
+                                    <img
+                                        src={getPhotoUrl(photo)}
+                                        alt=""
+                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                        loading="lazy"
+                                        onError={(e) => {
+                                            e.currentTarget.style.display = 'none';
+                                            e.currentTarget.parentElement?.querySelector('.fallback-icon')?.classList.remove('hidden');
+                                        }}
+                                    />
                                     {/* Selection checkbox */}
                                     <button
                                         onClick={(e) => { e.stopPropagation(); toggleSelect(photo.id) }}
@@ -267,11 +283,11 @@ export default function SitePhotosPage() {
                                                 autoFocus
                                                 onKeyDown={(e) => e.key === 'Enter' && saveEdit(photo.id)}
                                             />
-                                            <button onClick={() => saveEdit(photo.id)} className="px-2 py-1 bg-violet-500 text-white rounded-2xl text-xs font-semibold"></button>
-                                            <button onClick={() => setEditingId(null)} className="px-2 py-1 bg-slate-200 text-slate-600 rounded-2xl text-xs"></button>
+                                            <button type="button" onClick={() => saveEdit(photo.id)} aria-label="Salvează descrierea" className="px-2.5 py-1 bg-violet-600 text-white rounded-2xl text-xs font-semibold flex items-center"><Check className="w-3.5 h-3.5" /></button>
+                                            <button type="button" onClick={() => setEditingId(null)} aria-label="Anulează editarea" className="px-2.5 py-1 bg-slate-200 dark:bg-white/[0.1] text-slate-700 dark:text-slate-200 rounded-2xl text-xs flex items-center"><X className="w-3.5 h-3.5" /></button>
                                         </div>
                                     ) : photo.description ? (
-                                        <p className="text-sm text-slate-800 font-medium mb-2 line-clamp-2 cursor-pointer hover:text-violet-600" onClick={() => startEdit(photo)}>
+                                        <p className="text-sm text-slate-800 dark:text-slate-100 font-medium mb-2 line-clamp-2 cursor-pointer hover:text-violet-600 dark:hover:text-violet-400" onClick={() => startEdit(photo)}>
                                             <MessageSquare className="w-3 h-3 inline mr-1 text-slate-400" />{photo.description}
                                         </p>
                                     ) : (
@@ -279,12 +295,12 @@ export default function SitePhotosPage() {
                                             <Edit3 className="w-3 h-3" /> Adaugă descriere
                                         </button>
                                     )}
-                                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                                         <Building2 className="w-3.5 h-3.5 shrink-0" />
-                                        <span className="font-semibold text-slate-700 truncate">{photo.site_name}</span>
+                                        <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">{photo.site_name}</span>
                                     </div>
                                     <div className="flex items-center justify-between mt-1">
-                                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                                        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                                             <User className="w-3.5 h-3.5 shrink-0" />
                                             <span>{photo.uploader_name}</span>
                                         </div>
@@ -296,28 +312,28 @@ export default function SitePhotosPage() {
                     </div>
                 ) : (
                     /* ─── LIST VIEW ─── */
-                    <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-                        <table className="w-full">
+                    <div className="ui-card rounded-2xl overflow-hidden">
+                        <table className="apple-table w-full">
                             <thead>
-                                <tr className="border-b border-slate-100">
-                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase w-8">
+                                <tr className="border-b border-[var(--ui-separator)]">
+                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase w-8">
                                         <button onClick={toggleSelectAll}>
                                             {selected.size === photos.length && photos.length > 0
                                                 ? <CheckSquare className="w-4 h-4 text-violet-500" />
                                                 : <Square className="w-4 h-4 text-slate-400" />}
                                         </button>
                                     </th>
-                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Poză</th>
-                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Descriere</th>
-                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Șantier</th>
-                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Încărcat de</th>
-                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Data</th>
-                                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Acțiuni</th>
+                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Poză</th>
+                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Descriere</th>
+                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Șantier</th>
+                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Încărcat de</th>
+                                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Data</th>
+                                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Acțiuni</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {photos.map(photo => (
-                                    <tr key={photo.id} className={`border-b border-slate-50 hover:bg-slate-50 transition-colors ${selected.has(photo.id) ? 'bg-violet-50' : ''}`}>
+                                    <tr key={photo.id} className={`border-b border-[var(--ui-separator)] transition-colors ${selected.has(photo.id) ? 'tenant-soft' : ''}`}>
                                         <td className="px-4 py-3">
                                             <button onClick={() => toggleSelect(photo.id)}>
                                                 {selected.has(photo.id)
@@ -326,12 +342,18 @@ export default function SitePhotosPage() {
                                             </button>
                                         </td>
                                         <td className="px-4 py-3">
-                                            <img
-                                                src={getPhotoUrl(photo)}
-                                                alt=""
-                                                className="w-16 h-12 object-cover rounded-2xl cursor-pointer hover:opacity-80 transition-opacity"
-                                                onClick={() => setLightbox(photo)}
-                                            />
+                                            <div className="w-16 h-12 rounded-2xl bg-black/[0.05] dark:bg-white/[0.05] overflow-hidden flex items-center justify-center cursor-pointer" onClick={() => setLightbox(photo)}>
+                                                <ImageIcon className="w-4 h-4 text-slate-400 hidden fallback-icon" aria-hidden="true" />
+                                                <img
+                                                    src={getPhotoUrl(photo)}
+                                                    alt=""
+                                                    className="w-16 h-12 object-cover rounded-2xl hover:opacity-80 transition-opacity"
+                                                    onError={(e) => {
+                                                        e.currentTarget.style.display = 'none';
+                                                        e.currentTarget.parentElement?.querySelector('.fallback-icon')?.classList.remove('hidden');
+                                                    }}
+                                                />
+                                            </div>
                                         </td>
                                         <td className="px-4 py-3">
                                             {editingId === photo.id ? (
@@ -339,27 +361,27 @@ export default function SitePhotosPage() {
                                                     <input
                                                         value={editDesc}
                                                         onChange={(e) => setEditDesc(e.target.value)}
-                                                        className="flex-1 border border-violet-300 rounded-2xl px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-violet-400"
+                                                        className="flex-1 border border-violet-300 dark:border-violet-600 bg-white dark:bg-[#2c2c2e] text-slate-900 dark:text-white rounded-2xl px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-violet-400"
                                                         autoFocus
                                                         onKeyDown={(e) => e.key === 'Enter' && saveEdit(photo.id)}
                                                     />
-                                                    <button onClick={() => saveEdit(photo.id)} className="px-2 py-1 bg-violet-500 text-white rounded-2xl text-xs"></button>
-                                                    <button onClick={() => setEditingId(null)} className="px-2 py-1 bg-slate-200 rounded-2xl text-xs"></button>
+                                                    <button type="button" onClick={() => saveEdit(photo.id)} aria-label="Salvează descrierea" className="px-2.5 py-1 bg-violet-600 text-white rounded-2xl text-xs flex items-center"><Check className="w-3.5 h-3.5" /></button>
+                                                    <button type="button" onClick={() => setEditingId(null)} aria-label="Anulează editarea" className="px-2.5 py-1 bg-slate-200 dark:bg-white/[0.1] text-slate-700 dark:text-slate-200 rounded-2xl text-xs flex items-center"><X className="w-3.5 h-3.5" /></button>
                                                 </div>
                                             ) : (
                                                 <span
                                                     onClick={() => startEdit(photo)}
-                                                    className={`text-sm cursor-pointer hover:text-violet-600 ${photo.description ? 'text-slate-700' : 'text-slate-400 italic'}`}
+                                                    className={`text-sm cursor-pointer hover:text-violet-600 dark:hover:text-violet-400 ${photo.description ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400 italic'}`}
                                                 >
                                                     {photo.description || t('photos.add_description') + '...'}
                                                 </span>
                                             )}
                                         </td>
                                         <td className="px-4 py-3">
-                                            <span className="text-sm font-medium text-slate-700">{photo.site_name}</span>
+                                            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{photo.site_name}</span>
                                         </td>
                                         <td className="px-4 py-3">
-                                            <span className="text-sm text-slate-600">{photo.uploader_name}</span>
+                                            <span className="text-sm text-slate-600 dark:text-slate-300">{photo.uploader_name}</span>
                                         </td>
                                         <td className="px-4 py-3">
                                             <span className="text-xs text-slate-400">{formatDate(photo.created_at)}</span>

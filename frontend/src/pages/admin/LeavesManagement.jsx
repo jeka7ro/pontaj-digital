@@ -4,10 +4,13 @@ import api from '../../lib/api'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import useViewPreferencesStore from '../../store/viewPreferencesStore'
+import { useUIStore } from '../../store/uiStore'
+import { getTodayBerlin, addDaysBerlin } from '../../lib/date'
 
 const PAGE_ID = 'admin-leaves'
 
 export default function LeavesManagement() {
+    const { showToast } = useUIStore()
     const apiBase = import.meta.env.VITE_API_URL?.replace('/api', '') || ''
     
     const [leaves, setLeaves] = useState([])
@@ -24,12 +27,8 @@ export default function LeavesManagement() {
     const setCurrentPage = useViewPreferencesStore((state) => state.setCurrentPage)
     
     // Form state
-    const getToday = () => new Date().toISOString().split('T')[0];
-    const getTomorrow = () => {
-        const d = new Date();
-        d.setDate(d.getDate() + 1);
-        return d.toISOString().split('T')[0];
-    };
+    const getToday = () => getTodayBerlin();
+    const getTomorrow = () => addDaysBerlin(1);
 
     const [formData, setFormData] = useState({
         user_id: '',
@@ -109,7 +108,7 @@ export default function LeavesManagement() {
     const handleSave = async (e) => {
         e.preventDefault()
         if (!formData.user_id) {
-            alert('Te rugăm să selectezi un angajat.');
+            showToast('Te rugăm să selectezi un angajat.', 'error');
             return;
         }
         try {
@@ -129,7 +128,7 @@ export default function LeavesManagement() {
             setEditingId(null)
             fetchData()
         } catch (error) {
-            alert('Eroare: ' + (error.response?.data?.detail || error.message))
+            showToast('Eroare: ' + (error.response?.data?.detail || error.message), 'error')
         }
     }
 
@@ -139,7 +138,7 @@ export default function LeavesManagement() {
             setDeleteModalId(null)
             fetchData()
         } catch (error) {
-            alert('Eroare la ștergere: ' + (error.response?.data?.detail || error.message))
+            showToast('Eroare la ștergere: ' + (error.response?.data?.detail || error.message), 'error')
         }
     }
 
@@ -302,7 +301,7 @@ export default function LeavesManagement() {
                                                 <div className="flex items-center gap-3">
                                                     {leave.avatar_path ? (
                                                         <img 
-                                                            src={`${apiBase}${leave.avatar_path}`} 
+                                                            src={leave.avatar_path?.startsWith('http') ? leave.avatar_path : `${apiBase}${leave.avatar_path}`} 
                                                             alt="" 
                                                             className="w-9 h-11 rounded-2xl object-cover object-[center_20%] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 relative z-0 hover:z-50 transition-transform duration-200 hover:scale-[1.8] hover:shadow-2xl"
                                                             onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }}
@@ -393,16 +392,16 @@ export default function LeavesManagement() {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] shadow-2xl border border-slate-200 dark:border-slate-700">
-                        <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center ui-sheet-backdrop p-4 overscroll-contain" onClick={() => setShowModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-5 flex justify-between items-center">
                             <div>
-                                <h3 className="font-bold text-slate-900 dark:text-white">
+                                <h3 className="font-bold text-[var(--ui-label)]">
                                     {editingId ? 'Modifică Concediu' : 'Adaugă Concediu Nou'}
                                 </h3>
-                                <p className="text-xs text-slate-500 mt-0.5">Completează datele referitoare la concediu</p>
+                                <p className="text-xs text-[var(--ui-label-secondary)] mt-0.5">Completează datele referitoare la concediu</p>
                             </div>
-                            <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 p-1.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                            <button type="button" aria-label="Închide" onClick={() => setShowModal(false)} className="text-slate-400 hover:text-[var(--ui-label)] p-1.5 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors">
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
@@ -426,32 +425,39 @@ export default function LeavesManagement() {
                                 </div>
                                 
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Tip Concediu *</label>
-                                    <select 
-                                        required
+                                    <label htmlFor="leave-type-select" className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Tip Concediu *</label>
+                                    <SearchableSelect
+                                        id="leave-type-select"
+                                        showEmptyOption={false}
+                                        allowClear={false}
                                         value={formData.leave_type}
-                                        onChange={e => setFormData({...formData, leave_type: e.target.value})}
-                                        className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
-                                    >
-                                        <option value="odihna">Concediu de Odihnă</option>
-                                        <option value="medical">Concediu Medical</option>
-                                        <option value="fara_plata">Concediu Fără Plată</option>
-                                        <option value="altul">Altul</option>
-                                    </select>
+                                        onChange={(val) => setFormData({...formData, leave_type: val})}
+                                        searchPlaceholder="Caută tip..."
+                                        triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                        options={[
+                                            { value: 'odihna', label: 'Concediu de Odihnă' },
+                                            { value: 'medical', label: 'Concediu Medical' },
+                                            { value: 'fara_plata', label: 'Concediu Fără Plată' },
+                                            { value: 'altul', label: 'Altul' },
+                                        ]}
+                                    />
                                 </div>
 
                                 <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status *</label>
-                                    <select 
-                                        required
+                                    <label htmlFor="leave-status-select" className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status *</label>
+                                    <SearchableSelect
+                                        id="leave-status-select"
+                                        showEmptyOption={false}
+                                        allowClear={false}
                                         value={formData.status}
-                                        onChange={e => setFormData({...formData, status: e.target.value})}
-                                        className="w-full h-11 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all dark:text-white"
-                                    >
-                                        <option value="approved">Aprobat</option>
-                                        <option value="pending">În așteptare</option>
-                                        <option value="rejected">Respins</option>
-                                    </select>
+                                        onChange={(val) => setFormData({...formData, status: val})}
+                                        searchPlaceholder="Caută status..."
+                                        options={[
+                                            { value: 'approved', label: 'Aprobat' },
+                                            { value: 'pending', label: 'În așteptare' },
+                                            { value: 'rejected', label: 'Respins' },
+                                        ]}
+                                    />
                                 </div>
                                 
                                 <div className="space-y-1">
@@ -502,18 +508,18 @@ export default function LeavesManagement() {
                             </form>
                         </div>
                         
-                        <div className="p-5 border-t border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 flex justify-end gap-3">
+                        <div className="p-5 border-t border-[var(--ui-separator)] bg-[var(--ui-surface-subtle)] flex justify-end gap-3">
                             <button 
                                 type="button" 
                                 onClick={() => setShowModal(false)}
-                                className="px-5 h-10 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors font-semibold text-sm shadow-sm"
+                                className="ui-btn-secondary"
                             >
                                 Anulează
                             </button>
                             <button 
                                 type="submit" 
                                 form="leaveForm"
-                                className="px-5 h-10 text-white bg-blue-600 rounded-full hover:bg-blue-700 shadow-sm transition-all font-semibold text-sm flex items-center gap-2"
+                                className="ui-btn-primary flex items-center gap-2"
                             >
                                 <Check className="w-4 h-4" />
                                 Salvează
@@ -525,22 +531,24 @@ export default function LeavesManagement() {
 
             {/* Delete Modal */}
             {deleteModalId && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-sm overflow-hidden flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 p-6 text-center">
-                        <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center ui-sheet-backdrop p-4 overscroll-contain" onClick={() => setDeleteModalId(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-sm overflow-hidden flex flex-col p-6 text-center" onClick={e => e.stopPropagation()}>
+                        <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
                             <Trash2 className="w-8 h-8" />
                         </div>
-                        <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Șterge Concediul</h3>
-                        <p className="text-slate-500 text-sm mb-6">Sigur dorești să ștergi acest concediu? Această acțiune este ireversibilă.</p>
+                        <h3 className="text-lg font-bold text-[var(--ui-label)] mb-2">Șterge Concediul</h3>
+                        <p className="text-[var(--ui-label-secondary)] text-sm mb-6">Sigur dorești să ștergi acest concediu? Această acțiune este ireversibilă.</p>
                         
                         <div className="flex gap-3 justify-center">
                             <button 
+                                type="button"
                                 onClick={() => setDeleteModalId(null)}
-                                className="px-5 h-10 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors font-semibold text-sm shadow-sm flex-1"
+                                className="ui-btn-secondary flex-1"
                             >
                                 Anulează
                             </button>
                             <button 
+                                type="button"
                                 onClick={() => handleDelete(deleteModalId)}
                                 className="px-5 h-10 text-white bg-red-600 rounded-full hover:bg-red-700 shadow-sm transition-all font-semibold text-sm flex-1"
                             >

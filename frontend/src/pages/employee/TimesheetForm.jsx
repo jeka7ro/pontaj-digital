@@ -3,9 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom'
 import api from '../../lib/api'
 import { useTranslation } from 'react-i18next'
 import { Calendar, Clock, Building2, Plus, Trash2, Save, Send, Loader2, X } from 'lucide-react'
+import SearchableSelect from '../../components/SearchableSelect'
+import { useUIStore } from '../../store/uiStore'
+import { getTodayBerlin } from '../../lib/date'
 
 export default function TimesheetForm() {
     const { t } = useTranslation()
+    const { showToast } = useUIStore()
     const navigate = useNavigate()
     const { id } = useParams()
     const isEdit = !!id
@@ -16,7 +20,7 @@ export default function TimesheetForm() {
 
     // Form data
     const [formData, setFormData] = useState({
-        date: new Date().toISOString().split('T')[0],
+        date: getTodayBerlin(),
         site_id: '',
         check_in: '08:00',
         check_out: '17:00',
@@ -63,13 +67,13 @@ export default function TimesheetForm() {
                 setFormData({
                     date: ts.date,
                     site_id: segment.site_id,
-                    check_in: new Date(segment.check_in).toTimeString().slice(0, 5),
-                    check_out: new Date(segment.check_out).toTimeString().slice(0, 5),
+                    check_in: segment.check_in ? new Date(segment.check_in).toTimeString().slice(0, 5) : '',
+                    check_out: segment.check_out ? new Date(segment.check_out).toTimeString().slice(0, 5) : '',
                     break_duration: segment.break_start && segment.break_end
                         ? Math.round((new Date(segment.break_end) - new Date(segment.break_start)) / 60000)
                         : 0,
                     notes: ts.note_text || '',
-                    activities: segment.activities.map(a => ({
+                    activities: (segment.activities || []).map(a => ({
                         activity_id: a.activity_id,
                         quantity: a.quantity,
                         notes: ''
@@ -113,8 +117,12 @@ export default function TimesheetForm() {
                     check_in: formData.check_in,
                     check_out: formData.check_out,
                     break_duration: formData.break_duration,
-                    notes: formData.notes
+                    notes: formData.notes,
+                    activities: formData.activities,
                 })
+                if (submit) {
+                    await api.post(`/timesheets/${id}/submit`)
+                }
             } else {
                 // Create new
                 const response = await api.post('/timesheets/', formData)
@@ -128,7 +136,7 @@ export default function TimesheetForm() {
             navigate('/timesheets')
         } catch (error) {
             console.error('Error saving timesheet:', error)
-            alert(error.response?.data?.detail || 'Eroare la salvare')
+            showToast(error.response?.data?.detail || 'Eroare la salvare', 'error')
         } finally {
             setLoading(false)
         }
@@ -180,21 +188,22 @@ export default function TimesheetForm() {
 
                             {/* Site */}
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-2">
+                                <label htmlFor="ts-site-select" className="block text-sm font-medium text-slate-700 mb-2">
                                     <Building2 className="w-4 h-4 inline mr-1" />
                                     Șantier
                                 </label>
-                                <select
-                                    value={formData.site_id}
-                                    onChange={(e) => setFormData({ ...formData, site_id: e.target.value })}
+                                <SearchableSelect
+                                    id="ts-site-select"
+                                    hideSearch={false}
                                     disabled={isEdit}
-                                    className="w-full px-4 py-2 border border-slate-300 rounded-full focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-slate-100"
-                                >
-                                    <option value="">{t('timesheets.select_site')}</option>
-                                    {sites.map(site => (
-                                        <option key={site.id} value={site.id}>{site.name}</option>
-                                    ))}
-                                </select>
+                                    value={formData.site_id}
+                                    onChange={(val) => setFormData({ ...formData, site_id: val })}
+                                    placeholder={t('timesheets.select_site')}
+                                    emptyLabel={t('timesheets.select_site')}
+                                    searchPlaceholder="Caută șantier..."
+                                    triggerClassName="!rounded-full"
+                                    options={sites.map(site => ({ value: site.id, label: site.name }))}
+                                />
                             </div>
 
                             {/* Check In */}
@@ -264,18 +273,20 @@ export default function TimesheetForm() {
                                 {formData.activities.map((activity, index) => (
                                     <div key={index} className="flex gap-4 items-start p-4 bg-slate-50 rounded-2xl border border-slate-200/70">
                                         <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <select
+                                            <SearchableSelect
+                                                hideSearch={false}
                                                 value={activity.activity_id}
-                                                onChange={(e) => updateActivity(index, 'activity_id', e.target.value)}
-                                                className="px-4 py-2 border border-slate-300 rounded-full focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            >
-                                                <option value="">{t('activities.select')}</option>
-                                                {activities.map(act => (
-                                                    <option key={act.id} value={act.id}>
-                                                        {act.name} ({act.unit_type})
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                onChange={(val) => updateActivity(index, 'activity_id', val)}
+                                                placeholder={t('activities.select')}
+                                                emptyLabel={t('activities.select')}
+                                                searchPlaceholder="Caută activitate..."
+                                                triggerClassName="!rounded-full"
+                                                options={activities.map(act => ({
+                                                    value: act.id,
+                                                    label: act.name,
+                                                    subLabel: act.unit_type,
+                                                }))}
+                                            />
                                             <input
                                                 type="number"
                                                 placeholder="Cantitate"

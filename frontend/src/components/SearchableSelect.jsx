@@ -24,12 +24,13 @@ export default function SearchableSelect({
     searchPlaceholder = 'Caută...',
     className = '',
     triggerClassName = '',
-    hideSearch = false,
+    hideSearch = 'auto',
     disabled = false,
     required = false,
     allowClear = false,
     showEmptyOption = true,
     emptyLabel,
+    autoWidth = false,
 }) {
     const [isOpen, setIsOpen] = useState(false)
     const [search, setSearch] = useState('')
@@ -41,6 +42,8 @@ export default function SearchableSelect({
     const searchInputRef = useRef(null)
     const listboxId = useId()
 
+    const effectiveHideSearch = hideSearch === true || (hideSearch === 'auto' && options.length <= 7)
+
     const stringVal = value === null || value === undefined ? '' : String(value)
 
     const updatePosition = useCallback(() => {
@@ -51,14 +54,15 @@ export default function SearchableSelect({
         const vh = window.innerHeight
         const margin = 12
 
-        const width = Math.min(Math.max(rect.width, 240), vw - margin * 2)
+        const minPanelWidth = effectiveHideSearch ? 180 : 240
+        const width = Math.min(Math.max(rect.width, minPanelWidth), vw - margin * 2)
         const left = Math.max(margin, Math.min(rect.left, vw - width - margin))
 
         const spaceBelow = vh - rect.bottom - margin
         const spaceAbove = rect.top - margin
         const openUpward = spaceBelow < 240 && spaceAbove > spaceBelow
         const availSpace = Math.max(140, openUpward ? spaceAbove : spaceBelow)
-        const searchHeaderHeight = hideSearch ? 0 : 54
+        const searchHeaderHeight = effectiveHideSearch ? 0 : 54
         const maxListHeight = Math.max(120, Math.min(260, availSpace - searchHeaderHeight - 16))
 
         setPanelStyle({
@@ -69,7 +73,7 @@ export default function SearchableSelect({
                 ? { bottom: vh - rect.top + 6, top: 'auto' }
                 : { top: rect.bottom + 6, bottom: 'auto' }),
         })
-    }, [hideSearch])
+    }, [effectiveHideSearch])
 
     useEffect(() => {
         if (!isOpen) return
@@ -112,11 +116,11 @@ export default function SearchableSelect({
     }, [isOpen])
 
     useEffect(() => {
-        if (isOpen && !hideSearch) {
+        if (isOpen && !effectiveHideSearch) {
             const raf = requestAnimationFrame(() => searchInputRef.current?.focus())
             return () => cancelAnimationFrame(raf)
         }
-    }, [isOpen, hideSearch])
+    }, [isOpen, effectiveHideSearch])
 
     const filteredOptions = useMemo(() => {
         const q = normalizeText(search)
@@ -202,7 +206,7 @@ export default function SearchableSelect({
     }, [selectableItems])
 
     return (
-        <div className={`relative w-full min-w-0 ${className}`}>
+        <div className={`relative ${autoWidth ? 'w-auto shrink-0 max-w-full' : 'w-full min-w-0'} ${className}`}>
             {required && (
                 <input
                     tabIndex={-1}
@@ -234,11 +238,11 @@ export default function SearchableSelect({
                             }
                             : undefined
                     }
-                    className={`w-full min-h-[42px] px-3.5 py-2 ${showClearBtn ? 'pr-14' : 'pr-9'} bg-white dark:bg-[#2c2c2e] text-slate-900 dark:text-white border border-black/[0.12] dark:border-white/[0.14] rounded-xl text-sm text-left outline-none transition-all flex items-center justify-between gap-2 ${
+                    className={`${autoWidth ? 'w-auto max-w-full whitespace-nowrap' : 'w-full'} min-h-[42px] px-3.5 py-2 ${showClearBtn ? 'pr-14' : 'pr-9'} bg-white dark:bg-[#2c2c2e] text-slate-900 dark:text-white border border-black/[0.12] dark:border-white/[0.14] rounded-2xl text-sm text-left outline-none transition-all flex items-center justify-between gap-2 ${
                         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-black/[0.22] dark:hover:border-white/[0.24]'
                     } ${triggerClassName}`}
                 >
-                    <span className={`truncate flex-1 min-w-0 ${!selectedOption ? 'text-[var(--ui-label-tertiary)]' : 'font-medium'}`}>
+                    <span className={`${autoWidth ? 'whitespace-nowrap' : 'truncate flex-1 min-w-0'} ${!selectedOption ? 'text-[var(--ui-label-tertiary)]' : 'font-medium'}`}>
                         {selectedOption
                             ? `${selectedOption.label}${selectedOption.subLabel ? ` (${selectedOption.subLabel})` : ''}`
                             : placeholder}
@@ -280,7 +284,7 @@ export default function SearchableSelect({
                         }}
                         className="ui-glass-popover !bg-white/95 dark:!bg-[#1c1c1e]/95 rounded-2xl overflow-hidden text-[var(--ui-label)] pb-1"
                     >
-                        {!hideSearch && (
+                        {!effectiveHideSearch && (
                             <div className="p-2 border-b border-[var(--ui-separator)]">
                                 <search className="relative flex items-center">
                                     <Search className="w-3.5 h-3.5 text-[var(--ui-label-tertiary)] absolute left-3 pointer-events-none" aria-hidden="true" />

@@ -27,18 +27,20 @@ def get_items_logic(category: Optional[str] = None, site_id: Optional[str] = Non
     site_stock_map = {}
     
     if item_ids:
-        stats = db.query(
+        all_txs = db.query(
             WarehouseTransaction.item_id,
             WarehouseTransaction.transaction_type,
-            func.sum(WarehouseTransaction.quantity).label('total'),
-            WarehouseTransaction.site_id
-        ).filter(WarehouseTransaction.item_id.in_(item_ids)).group_by(WarehouseTransaction.item_id, WarehouseTransaction.transaction_type, WarehouseTransaction.site_id).all()
+            WarehouseTransaction.quantity,
+            WarehouseTransaction.site_id,
+            WarehouseTransaction.notes
+        ).filter(WarehouseTransaction.item_id.in_(item_ids)).all()
         
-        for i_id, tx_type, total, tx_site_id in stats:
+        for i_id, tx_type, qty, tx_site_id, tx_notes in all_txs:
+            qty_val = qty or 0
             if tx_type == "IN":
-                in_map[i_id] = in_map.get(i_id, 0) + total
-            else:
-                out_map[i_id] = out_map.get(i_id, 0) + total
+                in_map[i_id] = in_map.get(i_id, 0) + qty_val
+            elif tx_type == "OUT":
+                out_map[i_id] = out_map.get(i_id, 0) + qty_val
                 
             if tx_site_id:
                 if i_id not in site_stock_map:
@@ -46,10 +48,15 @@ def get_items_logic(category: Optional[str] = None, site_id: Optional[str] = Non
                 if tx_site_id not in site_stock_map[i_id]:
                     site_stock_map[i_id][tx_site_id] = 0
                 
-                if tx_type == "OUT": 
-                    site_stock_map[i_id][tx_site_id] += total
+                if tx_type == "OUT":
+                    site_stock_map[i_id][tx_site_id] += qty_val
+                elif tx_type == "CONSUME":
+                    site_stock_map[i_id][tx_site_id] -= qty_val
                 elif tx_type == "IN":
-                    site_stock_map[i_id][tx_site_id] += total
+                    if (tx_notes or "").startswith(("Returnat", "Primit", "Primire")):
+                        site_stock_map[i_id][tx_site_id] -= qty_val
+                    else:
+                        site_stock_map[i_id][tx_site_id] += qty_val
 
     results = []
     for i, site_name, holder_name in items_with_relations:

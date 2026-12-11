@@ -162,7 +162,9 @@ def get_sites(
     """
     Get paginated list of construction sites
     """
-    query = db.query(ConstructionSite).options(joinedload(ConstructionSite.client))
+    query = db.query(ConstructionSite).options(joinedload(ConstructionSite.client)).filter(
+        ConstructionSite.organization_id == current_admin.organization_id
+    )
     
     # Apply filters
     if search:
@@ -243,10 +245,22 @@ def get_sites_stats(
     """
     Get construction sites statistics
     """
-    total_sites = db.query(func.count(ConstructionSite.id)).filter(ConstructionSite.status != "suspended").scalar()
-    active_sites = db.query(func.count(ConstructionSite.id)).filter(ConstructionSite.status == "active").scalar()
-    completed_sites = db.query(func.count(ConstructionSite.id)).filter(ConstructionSite.status == "completed").scalar()
-    suspended_sites = db.query(func.count(ConstructionSite.id)).filter(ConstructionSite.status == "suspended").scalar()
+    total_sites = db.query(func.count(ConstructionSite.id)).filter(
+        ConstructionSite.organization_id == current_admin.organization_id,
+        ConstructionSite.status != "suspended",
+    ).scalar()
+    active_sites = db.query(func.count(ConstructionSite.id)).filter(
+        ConstructionSite.organization_id == current_admin.organization_id,
+        ConstructionSite.status == "active",
+    ).scalar()
+    completed_sites = db.query(func.count(ConstructionSite.id)).filter(
+        ConstructionSite.organization_id == current_admin.organization_id,
+        ConstructionSite.status == "completed",
+    ).scalar()
+    suspended_sites = db.query(func.count(ConstructionSite.id)).filter(
+        ConstructionSite.organization_id == current_admin.organization_id,
+        ConstructionSite.status == "suspended",
+    ).scalar()
     
     return {
         "total_sites": total_sites,
@@ -276,7 +290,10 @@ def get_site(
     """
     Get single construction site by ID
     """
-    site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+    site = db.query(ConstructionSite).filter(
+        ConstructionSite.id == site_id,
+        ConstructionSite.organization_id == current_admin.organization_id,
+    ).first()
     if not site:
         raise HTTPException(status_code=404, detail="Construction site not found")
     
@@ -294,7 +311,10 @@ def get_site_details(
     """
     Get detailed site information including related entities (vehicles, warehouse, attendance, photos)
     """
-    site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+    site = db.query(ConstructionSite).filter(
+        ConstructionSite.id == site_id,
+        ConstructionSite.organization_id == current_admin.organization_id,
+    ).first()
     if not site:
         raise HTTPException(status_code=404, detail="Construction site not found")
     
@@ -515,7 +535,10 @@ def update_site(
     """
     Update construction site
     """
-    site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+    site = db.query(ConstructionSite).filter(
+        ConstructionSite.id == site_id,
+        ConstructionSite.organization_id == current_admin.organization_id,
+    ).first()
     if not site:
         raise HTTPException(status_code=404, detail="Construction site not found")
     
@@ -523,6 +546,7 @@ def update_site(
     if site_data.name is not None:
         # Check if new name conflicts with another site
         existing = db.query(ConstructionSite).filter(
+            ConstructionSite.organization_id == current_admin.organization_id,
             ConstructionSite.name == site_data.name,
             ConstructionSite.id != site_id
         ).first()
@@ -599,7 +623,10 @@ def delete_site(
     """
     Delete construction site (soft delete by setting status to suspended)
     """
-    site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+    site = db.query(ConstructionSite).filter(
+        ConstructionSite.id == site_id,
+        ConstructionSite.organization_id == current_admin.organization_id,
+    ).first()
     if not site:
         raise HTTPException(status_code=404, detail="Construction site not found")
     
@@ -637,34 +664,42 @@ def get_map_data(
     """
     from app.models import Timesheet, TimesheetSegment, VehicleSiteAssignment
     from app.timezone import get_local_today
-    import sqlalchemy
 
     today = get_local_today()
-    sites = db.query(ConstructionSite).filter(ConstructionSite.status == "active").all()
+    sites = db.query(ConstructionSite).filter(
+        ConstructionSite.organization_id == current_admin.organization_id,
+        ConstructionSite.status == "active",
+    ).all()
+    if not sites:
+        return []
+
+    site_ids = [s.id for s in sites]
+    active_rows = (
+        db.query(TimesheetSegment.site_id, func.count(func.distinct(Timesheet.owner_user_id)))
+        .join(Timesheet, TimesheetSegment.timesheet_id == Timesheet.id)
+        .filter(
+            Timesheet.date == today,
+            TimesheetSegment.site_id.in_(site_ids),
+            TimesheetSegment.check_out_time.is_(None),
+        )
+        .group_by(TimesheetSegment.site_id)
+        .all()
+    )
+    active_map = {sid: int(cnt or 0) for sid, cnt in active_rows}
+
+    veh_rows = (
+        db.query(VehicleSiteAssignment.site_id, func.count(VehicleSiteAssignment.id))
+        .filter(
+            VehicleSiteAssignment.site_id.in_(site_ids),
+            VehicleSiteAssignment.is_active == True,
+        )
+        .group_by(VehicleSiteAssignment.site_id)
+        .all()
+    )
+    veh_map = {sid: int(cnt or 0) for sid, cnt in veh_rows}
+
     result = []
-
     for site in sites:
-        # Count active workers today (segments with no check_out)
-        active_workers = db.execute(
-            sqlalchemy.text(
-                """
-                SELECT COUNT(DISTINCT ts.owner_user_id)
-                FROM timesheets ts
-                JOIN timesheet_segments seg ON seg.timesheet_id = ts.id
-                WHERE ts.date = :today
-                  AND seg.site_id = :site_id
-                  AND seg.check_out_time IS NULL
-                """
-            ),
-            {"today": today.isoformat(), "site_id": site.id}
-        ).scalar() or 0
-
-        # Count vehicles assigned to this site
-        vehicle_count = db.query(VehicleSiteAssignment).filter(
-            VehicleSiteAssignment.site_id == site.id,
-            VehicleSiteAssignment.is_active == True
-        ).count()
-
         result.append({
             "id": site.id,
             "name": site.name,
@@ -674,8 +709,8 @@ def get_map_data(
             "longitude": site.longitude,
             "geofence_radius": site.geofence_radius or 100,
             "status": site.status,
-            "active_workers": int(active_workers),
-            "vehicle_count": vehicle_count,
+            "active_workers": active_map.get(site.id, 0),
+            "vehicle_count": veh_map.get(site.id, 0),
             "client_id": site.client_id,
             "panel_count": site.panel_count,
             "system_power_kw": site.system_power_kw,
@@ -692,18 +727,27 @@ def set_site_teams(
     current_admin: Admin = Depends(get_current_admin)
 ):
     """Assign teams to a site"""
-    site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+    site = db.query(ConstructionSite).filter(
+        ConstructionSite.id == site_id,
+        ConstructionSite.organization_id == current_admin.organization_id,
+    ).first()
     if not site:
         raise HTTPException(status_code=404, detail="Construction site not found")
 
     from app.models import Team
     
     # Unassign all teams currently assigned to this site
-    db.query(Team).filter(Team.site_id == site_id).update({"site_id": None}, synchronize_session=False)
+    db.query(Team).filter(
+        Team.organization_id == current_admin.organization_id,
+        Team.site_id == site_id,
+    ).update({"site_id": None}, synchronize_session=False)
     
     # Assign the new ones
     if data.team_ids:
-        db.query(Team).filter(Team.id.in_(data.team_ids)).update({"site_id": site_id}, synchronize_session=False)
+        db.query(Team).filter(
+            Team.organization_id == current_admin.organization_id,
+            Team.id.in_(data.team_ids),
+        ).update({"site_id": site_id}, synchronize_session=False)
         
     db.commit()
     

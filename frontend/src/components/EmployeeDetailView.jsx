@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react'
 import { ArrowLeft, MapPin, Phone, Mail, Calendar, Clock, Package, Car, Loader2, Award, Home, Activity, ShieldAlert, Zap, Thermometer, Wrench, CheckCircle2, BarChart3, Flame, FileText, Trash2, Upload, File, Download, X, Paperclip, Star } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LabelList } from 'recharts'
 import api from '../lib/api'
+import { useUIStore } from '../store/uiStore'
+import { resolveMediaUrl, isPdfUrl } from '../lib/media'
 import UserEvaluationsTab from './users/UserEvaluationsTab'
 
 export default function EmployeeDetailView({ user, onBack, onExport, onEvaluationAdded }) {
+    const { showToast, showDialog } = useUIStore()
     const [activeTab, setActiveTab] = useState('analytics')
     const [analytics, setAnalytics] = useState(null)
     const [warehouseHistory, setWarehouseHistory] = useState([])
@@ -71,20 +74,29 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
             setDocFile(null)
         } catch (error) {
             console.error('Failed to upload document', error)
-            alert('A apărut o eroare la încărcarea documentului.')
+            showToast('A apărut o eroare la încărcarea documentului.', 'error')
         } finally {
             setIsUploadingDoc(false)
         }
     }
 
-    const handleDeleteDocument = async (docId) => {
-        if (!window.confirm('Ești sigur că vrei să ștergi acest document?')) return
-        try {
-            await api.delete(`/admin/users/${user.id}/documents/${docId}`)
-            setDocuments(documents.filter(d => d.id !== docId))
-        } catch (error) {
-            console.error('Failed to delete document', error)
-        }
+    const handleDeleteDocument = (docId) => {
+        showDialog({
+            title: 'Ștergere document',
+            message: 'Ești sigur că vrei să ștergi acest document?',
+            type: 'danger',
+            confirmText: 'Șterge',
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/admin/users/${user.id}/documents/${docId}`)
+                    setDocuments(prev => prev.filter(d => d.id !== docId))
+                    showToast('Document șters cu succes', 'success')
+                } catch (error) {
+                    console.error('Failed to delete document', error)
+                    showToast('A apărut o eroare la ștergerea documentului.', 'error')
+                }
+            }
+        })
     }
 
     const fetchData = async () => {
@@ -154,12 +166,19 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
                             <Paperclip className="w-6 h-6" aria-hidden="true" />
                         </div>
                         {user.avatar_path ? (
-                            <img src={user.avatar_path} alt="Avatar" className="w-16 h-20 rounded-2xl object-cover object-[center_20%] border-2 border-white dark:border-slate-800 shadow-md relative z-0 bg-white" />
-                        ) : (
-                            <div className="w-16 h-20 rounded-2xl tenant-soft tenant-text flex items-center justify-center font-bold text-sm border-2 border-white dark:border-slate-800 shadow-md relative z-0">
-                                {user.full_name?.charAt(0)}
-                            </div>
-                        )}
+                            <img
+                                src={resolveMediaUrl(user.avatar_path)}
+                                alt="Avatar"
+                                className="w-16 h-20 rounded-2xl object-cover object-[center_20%] border-2 border-white dark:border-zinc-800 shadow-md relative z-0 bg-[var(--ui-surface)]"
+                                onError={(e) => {
+                                    e.currentTarget.style.display = 'none'
+                                    if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'flex'
+                                }}
+                            />
+                        ) : null}
+                        <div className={`w-16 h-20 rounded-2xl tenant-soft tenant-text items-center justify-center font-bold text-sm border-2 border-white dark:border-zinc-800 shadow-md relative z-0 ${user.avatar_path ? 'hidden' : 'flex'}`}>
+                            {user.full_name?.charAt(0)}
+                        </div>
                     </div>
 
                     {/* Name + badge + info */}
@@ -487,7 +506,7 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
                                         <p className="text-xs text-slate-500 mt-1">Act oficial generat la angajare</p>
                                         <div className="mt-3 flex gap-2">
                                             {user.contract_path ? (
-                                                <button onClick={() => setPreviewDoc(`${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${user.contract_path}`)} className="text-xs font-bold px-3 py-1.5 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors">Vizualizare Document</button>
+                                                <button onClick={() => setPreviewDoc(resolveMediaUrl(user.contract_path))} className="text-xs font-bold px-3 py-1.5 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors">Vizualizare Document</button>
                                             ) : (
                                                 <span className="text-xs font-medium text-slate-400">Nespecificat</span>
                                             )}
@@ -505,7 +524,7 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
                                         <p className="text-xs text-slate-500 mt-1">Scanat la creare profil</p>
                                         <div className="mt-3 flex gap-2">
                                             {user.id_card_path ? (
-                                                <button onClick={() => setPreviewDoc(`${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${user.id_card_path}`)} className="text-xs font-bold px-3 py-1.5 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">Vizualizare Scan</button>
+                                                <button onClick={() => setPreviewDoc(resolveMediaUrl(user.id_card_path))} className="text-xs font-bold px-3 py-1.5 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">Vizualizare Scan</button>
                                             ) : (
                                                 <span className="text-xs font-medium text-slate-400">Nespecificat</span>
                                             )}
@@ -596,7 +615,7 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
                                                 </div>
                                             </div>
                                             <div className="mt-3 flex items-center gap-2">
-                                                <button onClick={() => setPreviewDoc(doc.file_path?.startsWith('http') ? doc.file_path : `${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${doc.file_path}`)} className="flex-1 text-center py-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Deschide</button>
+                                                <button onClick={() => setPreviewDoc(resolveMediaUrl(doc.file_path))} className="flex-1 text-center py-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Deschide</button>
                                             </div>
                                             
                                             <button 
@@ -754,10 +773,10 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
 
             {/* Document Preview Modal */}
             {previewDoc && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-slate-900 w-full max-w-5xl h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-                            <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain" onClick={() => setPreviewDoc(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header flex items-center justify-between px-6 py-4">
+                            <h3 className="font-bold text-[var(--ui-label)] flex items-center gap-2">
                                 <FileText className="w-5 h-5 text-blue-500" />
                                 Vizualizare Document
                             </h3>
@@ -773,15 +792,17 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
                                     Descarcă
                                 </a>
                                 <button 
+                                    type="button"
+                                    aria-label="Închide"
                                     onClick={() => setPreviewDoc(null)}
-                                    className="p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+                                    className="p-2 text-slate-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-xl transition-colors"
                                 >
                                     <X className="w-5 h-5" />
                                 </button>
                             </div>
                         </div>
-                        <div className="flex-1 bg-slate-100 dark:bg-slate-950 p-4 overflow-hidden relative">
-                            {previewDoc.toLowerCase().endsWith('.pdf') ? (
+                        <div className="flex-1 bg-[var(--ui-surface-subtle)] p-4 overflow-hidden relative">
+                            {isPdfUrl(previewDoc) ? (
                                 <iframe src={previewDoc} className="w-full h-full rounded-xl border-0" title="PDF Preview" />
                             ) : (
                                 <div className="w-full h-full flex items-center justify-center overflow-auto rounded-xl">

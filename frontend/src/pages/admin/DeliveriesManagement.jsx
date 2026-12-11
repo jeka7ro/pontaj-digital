@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Plus, Building2, Calendar, FileText, Trash2, X, Image as ImageIcon, Download, ChevronLeft, ChevronRight, Search, Pencil } from 'lucide-react'
 import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
+import { getTodayBerlin } from '../../lib/date'
 import SearchableSelect from '../../components/SearchableSelect'
 
 export default function DeliveriesManagement() {
@@ -19,7 +20,7 @@ export default function DeliveriesManagement() {
     const [editingId, setEditingId] = useState(null)
     const [formData, setFormData] = useState({
         site_id: '',
-        delivery_date: new Date().toISOString().split('T')[0],
+        delivery_date: getTodayBerlin(),
         materials_delivered: '',
         photo_url: null
     })
@@ -92,7 +93,7 @@ export default function DeliveriesManagement() {
             setEditingId(null)
             setFormData({
                 site_id: '',
-                delivery_date: new Date().toISOString().split('T')[0],
+                delivery_date: getTodayBerlin(),
                 materials_delivered: '',
                 photo_url: null
             })
@@ -178,7 +179,7 @@ export default function DeliveriesManagement() {
                     <div style={{ position: 'relative' }} className="flex-1 sm:w-64">
                         <Search className="w-4 h-4 text-slate-400" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', zIndex: 1 }} />
                         <input
-                            className="w-full glass-input bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                            className="w-full glass-input bg-[var(--ui-surface)] text-[var(--ui-label)] border border-[var(--ui-separator-strong)] focus:outline-none focus:ring-2 focus:ring-[var(--tenant-accent-soft)] focus:border-[var(--tenant-accent)] transition-shadow"
                             style={{ paddingLeft: 36, paddingRight: search ? 80 : 16, borderRadius: 9999, paddingTop: '8px', paddingBottom: '8px', fontSize: '14px' }}
                             placeholder="Caută..."
                             value={search}
@@ -204,7 +205,7 @@ export default function DeliveriesManagement() {
                             setEditingId(null)
                             setFormData({
                                 site_id: '',
-                                delivery_date: new Date().toISOString().split('T')[0],
+                                delivery_date: getTodayBerlin(),
                                 materials_delivered: '',
                                 photo_url: null
                             })
@@ -218,11 +219,11 @@ export default function DeliveriesManagement() {
                 </div>
             </div>
 
-            <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <div className="ui-card rounded-2xl overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                    <table className="apple-table w-full text-left border-collapse">
                         <thead>
-                            <tr className="bg-gray-50 border-b border-gray-200">
+                            <tr className="border-b border-[var(--ui-separator)]">
                                 <th style={{ width: 40, textAlign: 'center' }} className="p-4">
                                     <input 
                                         type="checkbox" 
@@ -237,17 +238,17 @@ export default function DeliveriesManagement() {
                                         }}
                                     />
                                 </th>
-                                <th style={{ width: 50, textAlign: 'center' }} className="p-4 font-medium text-slate-500 text-[13px] uppercase tracking-wider">Nr.</th>
-                                <th className="p-4 font-medium text-slate-500 text-[13px] uppercase tracking-wider">Data</th>
-                                <th className="p-4 font-medium text-slate-500 text-[13px] uppercase tracking-wider">Șantier</th>
-                                <th className="p-4 font-medium text-slate-500 text-[13px] uppercase tracking-wider">Ce s-a livrat</th>
-                                <th className="p-4 font-medium text-slate-500 text-[13px] uppercase tracking-wider">Dovadă (Poză)</th>
-                                <th className="p-4 font-medium text-slate-500 text-[13px] uppercase tracking-wider text-right">Acțiuni</th>
+                                <th style={{ width: 50, textAlign: 'center' }} className="p-4 font-medium text-slate-500 dark:text-slate-400 text-[13px] uppercase tracking-wider">Nr.</th>
+                                <th className="p-4 font-medium text-slate-500 dark:text-slate-400 text-[13px] uppercase tracking-wider">Data</th>
+                                <th className="p-4 font-medium text-slate-500 dark:text-slate-400 text-[13px] uppercase tracking-wider">Șantier</th>
+                                <th className="p-4 font-medium text-slate-500 dark:text-slate-400 text-[13px] uppercase tracking-wider">Ce s-a livrat</th>
+                                <th className="p-4 font-medium text-slate-500 dark:text-slate-400 text-[13px] uppercase tracking-wider">Dovadă (Poză)</th>
+                                <th className="p-4 font-medium text-slate-500 dark:text-slate-400 text-[13px] uppercase tracking-wider text-right">Acțiuni</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-[var(--ui-separator)] text-slate-800 dark:text-slate-200">
                             {paginatedDeliveries.map((delivery, index) => (
-                                <tr key={delivery.id} className="hover:bg-gray-50">
+                                <tr key={delivery.id} className="transition-colors">
                                     <td style={{ textAlign: 'center' }} className="p-4">
                                         <input 
                                             type="checkbox" 
@@ -322,14 +323,15 @@ export default function DeliveriesManagement() {
                 </div>
 
                 {/* Pagination Controls */}
-                <div style={{ padding: '12px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc', borderBottomLeftRadius: 12, borderBottomRightRadius: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                        <span style={{ whiteSpace: 'nowrap', fontSize: '14px', color: '#64748b' }}>
-                            Afișează&nbsp;
+                <div className="px-5 py-3 border-t border-[var(--ui-separator)] flex flex-wrap items-center justify-between gap-4 bg-[var(--ui-surface-subtle)] dark:bg-white/[0.03] rounded-b-2xl text-sm text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center gap-4">
+                        <span className="whitespace-nowrap flex items-center gap-2">
+                            Afișează
                             <select 
                                 value={rowsPerPage} 
                                 onChange={e => { setRowsPerPage(Number(e.target.value)); setPage(1); }} 
-                                style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: 9999, padding: '2px 8px', outline: 'none' }}
+                                aria-label="Rânduri pe pagină"
+                                className="bg-[var(--ui-surface)] border border-[var(--ui-separator-strong)] text-[var(--ui-label)] rounded-full px-2.5 py-1 outline-none focus:border-[var(--tenant-accent)]"
                             >
                                 <option value={10}>10</option>
                                 <option value={15}>15</option>
@@ -362,38 +364,39 @@ export default function DeliveriesManagement() {
 
             {/* Modal Adăugare Livrare */}
             {showModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-                        <div className="flex justify-between items-center p-6 border-b shrink-0">
-                            <h2 className="text-xl font-bold">{editingId ? 'Editează Livrare' : 'Adaugă Livrare Nouă'}</h2>
-                            <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600">
-                                <X className="w-6 h-6" />
+                <div className="fixed inset-0 ui-sheet-backdrop flex items-center justify-center z-50 p-4" onClick={() => setShowModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header flex justify-between items-center p-6 shrink-0">
+                            <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingId ? 'Editează Livrare' : 'Adaugă Livrare Nouă'}</h2>
+                            <button type="button" onClick={() => setShowModal(false)} aria-label="Închide" className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors">
+                                <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+                        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto overscroll-contain">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                                     Data Livrării *
                                 </label>
                                 <div className="relative">
-                                    <Calendar className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
+                                    <Calendar className="absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
                                     <input
                                         type="date"
                                         required
                                         value={formData.delivery_date}
                                         onChange={(e) => setFormData({ ...formData, delivery_date: e.target.value })}
-                                        className="w-full pl-10 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                                        className="w-full pl-10 p-2 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-2xl focus:ring-2 focus:ring-[var(--tenant-accent-soft)] focus:border-[var(--tenant-accent)] outline-none"
                                     />
                                 </div>
                             </div>
 
                             <div>
-                                <label htmlFor="delivery-site-select" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">
+                                <label htmlFor="delivery-site-select" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                                     Șantier *
                                 </label>
                                 <SearchableSelect
                                     id="delivery-site-select"
+                                    hideSearch={false}
                                     required
                                     value={formData.site_id}
                                     onChange={(val) => setFormData({ ...formData, site_id: val })}
@@ -405,7 +408,7 @@ export default function DeliveriesManagement() {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                                     Ce s-a livrat? (Materiale) *
                                 </label>
                                 <textarea
@@ -413,18 +416,18 @@ export default function DeliveriesManagement() {
                                     rows={3}
                                     value={formData.materials_delivered}
                                     onChange={(e) => setFormData({ ...formData, materials_delivered: e.target.value })}
-                                    className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                                    className="w-full p-3 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-2xl focus:ring-2 focus:ring-[var(--tenant-accent-soft)] focus:border-[var(--tenant-accent)] outline-none"
                                     placeholder="Ex: 3 paleți ciment, 200m cablu CYABY, etc..."
                                 />
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                                     Atașează Poză (Dovadă / Aviz)
                                 </label>
                                 {formData.photo_url ? (
-                                    <div className="flex items-center justify-between p-3 bg-gray-50 border rounded-lg">
-                                        <span className="text-sm text-green-600 font-medium">Poză încărcată!</span>
+                                    <div className="ui-inset-card flex items-center justify-between p-3 rounded-2xl">
+                                        <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">Poză încărcată!</span>
                                         <button 
                                             type="button"
                                             onClick={() => setFormData({ ...formData, photo_url: null })}
@@ -439,24 +442,24 @@ export default function DeliveriesManagement() {
                                         accept="image/*"
                                         onChange={handleFileUpload}
                                         disabled={uploading}
-                                        className="w-full p-2 border rounded-lg file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                                        className="w-full p-2 border border-[var(--ui-separator-strong)] bg-[var(--ui-surface)] text-[var(--ui-label)] rounded-2xl file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-black/[0.06] dark:file:bg-white/[0.1] file:text-slate-700 dark:file:text-slate-200"
                                     />
                                 )}
-                                {uploading && <p className="text-xs text-blue-500 mt-1">Se încarcă...</p>}
+                                {uploading && <p className="text-xs tenant-text mt-1">Se încarcă...</p>}
                             </div>
 
-                            <div className="pt-4 flex justify-end gap-3 border-t">
+                            <div className="pt-4 flex justify-end gap-3 border-t border-[var(--ui-separator)]">
                                 <button
                                     type="button"
                                     onClick={() => setShowModal(false)}
-                                    className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                                    className="ui-btn-secondary h-10 px-5"
                                 >
                                     Renunță
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={uploading}
-                                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                                    className="ui-btn-primary h-10 px-5 disabled:opacity-50"
                                 >
                                     Salvează Livrare
                                 </button>
@@ -485,26 +488,28 @@ export default function DeliveriesManagement() {
 
             {/* Custom Delete Confirm Modal */}
             {deleteConfirm && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[150] p-4">
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-sm overflow-hidden">
+                <div className="fixed inset-0 ui-sheet-backdrop flex items-center justify-center z-[150] p-4" onClick={() => setDeleteConfirm(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
                         <div className="p-6">
-                            <h3 className="text-lg font-bold text-gray-900 mb-2">Confirmare Ștergere</h3>
-                            <p className="text-gray-600">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Confirmare Ștergere</h3>
+                            <p className="text-slate-600 dark:text-slate-300 text-sm">
                                 {deleteConfirm.length > 1 
                                     ? `Sunteți sigur că doriți să ștergeți cele ${deleteConfirm.length} livrări selectate?`
                                     : 'Sunteți sigur că doriți să ștergeți această livrare?'}
                             </p>
                         </div>
-                        <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t">
+                        <div className="bg-[var(--ui-surface-subtle)] px-6 py-4 flex justify-end gap-3 border-t border-[var(--ui-separator)]">
                             <button
+                                type="button"
                                 onClick={() => setDeleteConfirm(null)}
-                                className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 font-medium"
+                                className="ui-btn-secondary h-10 px-4"
                             >
                                 Anulează
                             </button>
                             <button
+                                type="button"
                                 onClick={confirmDelete}
-                                className="px-4 py-2 text-white bg-red-600 rounded-lg hover:bg-red-700 font-medium"
+                                className="px-4 h-10 text-white bg-red-600 rounded-full hover:bg-red-700 font-semibold text-sm transition-colors"
                             >
                                 Șterge
                             </button>

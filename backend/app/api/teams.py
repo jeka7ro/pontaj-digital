@@ -12,6 +12,7 @@ import json
 from app.database import get_db
 from app.models import Team, TeamMember, TeamDailyComposition, User, ConstructionSite
 from app.api.auth import get_current_user
+from app.timezone import get_local_now, get_local_today, format_local_iso
 
 router = APIRouter(prefix="/teams", tags=["teams"])
 
@@ -94,7 +95,11 @@ def get_my_team(
     ).first()
 
     if membership:
-        team = db.query(Team).filter(Team.id == membership.team_id, Team.is_active == True).first()
+        team = db.query(Team).filter(
+            Team.id == membership.team_id,
+            Team.organization_id == current_user.organization_id,
+            Team.is_active == True
+        ).first()
         if team:
             leader = db.query(User).filter(User.id == team.team_leader_id).first() if team.team_leader_id else None
             return {
@@ -105,6 +110,7 @@ def get_my_team(
     # Check if user is a team leader
     team = db.query(Team).filter(
         Team.team_leader_id == current_user.id,
+        Team.organization_id == current_user.organization_id,
         Team.is_active == True
     ).first()
     if team:
@@ -197,6 +203,14 @@ def create_team(
     if existing:
         raise HTTPException(status_code=400, detail="Team with this name already exists")
     
+    if team_data.site_id:
+        valid_site = db.query(ConstructionSite).filter(
+            ConstructionSite.id == team_data.site_id,
+            ConstructionSite.organization_id == current_user.organization_id
+        ).first()
+        if not valid_site:
+            raise HTTPException(status_code=404, detail="Construction site not found")
+
     # Create team
     new_team = Team(
         organization_id=current_user.organization_id,
@@ -208,11 +222,13 @@ def create_team(
     db.add(new_team)
     db.flush()
     
-    # Add members
-    today = date.today()
+    # Add members (only users belonging to the same organization)
+    today = get_local_today()
     for user_id in team_data.member_ids:
-        # Verify user exists
-        user = db.query(User).filter(User.id == user_id).first()
+        user = db.query(User).filter(
+            User.id == user_id,
+            User.organization_id == current_user.organization_id
+        ).first()
         if not user:
             continue
             
@@ -267,7 +283,10 @@ def update_team(
     db: Session = Depends(get_db)
 ):
     """Update team (rename, change site, etc.) — only team leader"""
-    team = db.query(Team).filter(Team.id == team_id).first()
+    team = db.query(Team).filter(
+        Team.id == team_id,
+        Team.organization_id == current_user.organization_id
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Team not found")
     if team.team_leader_id != current_user.id:
@@ -276,6 +295,13 @@ def update_team(
     if team_data.name is not None:
         team.name = team_data.name
     if team_data.site_id is not None:
+        if team_data.site_id:
+            valid_site = db.query(ConstructionSite).filter(
+                ConstructionSite.id == team_data.site_id,
+                ConstructionSite.organization_id == current_user.organization_id
+            ).first()
+            if not valid_site:
+                raise HTTPException(status_code=404, detail="Construction site not found")
         team.site_id = team_data.site_id
     if team_data.is_active is not None:
         team.is_active = team_data.is_active
@@ -294,7 +320,10 @@ def update_team_members(
 ):
     """Update team members"""
     
-    team = db.query(Team).filter(Team.id == team_id).first()
+    team = db.query(Team).filter(
+        Team.id == team_id,
+        Team.organization_id == current_user.organization_id
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Team not found")
     
@@ -311,7 +340,7 @@ def update_team_members(
     current_member_ids = {m.user_id for m in current_members}
     new_member_ids = set(member_ids)
     
-    today = date.today()
+    today = get_local_today()
     
     # Remove members not in new list
     for member in current_members:
@@ -319,11 +348,13 @@ def update_team_members(
             member.is_active = False
             member.left_date = today
     
-    # Add new members
+    # Add new members (only from same organization)
     for user_id in new_member_ids:
         if user_id not in current_member_ids:
-            # Verify user exists
-            user = db.query(User).filter(User.id == user_id).first()
+            user = db.query(User).filter(
+                User.id == user_id,
+                User.organization_id == current_user.organization_id
+            ).first()
             if not user:
                 continue
                 
@@ -347,13 +378,31 @@ def create_daily_composition(
 ):
     """Create daily team composition"""
     
-    team = db.query(Team).filter(Team.id == composition_data.team_id).first()
+    team = db.query(Team).filter(
+        Team.id == composition_data.team_id,
+        Team.organization_id == current_user.organization_id
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Team not found")
     
     # Check if user is team leader
     if team.team_leader_id != current_user.id:
         raise HTTPException(status_code=403, detail="Only team leader can create daily compositions")
+
+    if composition_data.site_id:
+        valid_site = db.query(ConstructionSite).filter(
+            ConstructionSite.id == composition_data.site_id,
+            ConstructionSite.organization_id == current_user.organization_id
+        ).first()
+        if not valid_site:
+            raise HTTPException(status_code=404, detail="Construction site not found")
+
+    org_member_ids = [
+        u.id for u in db.query(User.id).filter(
+            User.id.in_(composition_data.member_ids),
+            User.organization_id == current_user.organization_id
+        ).all()
+    ] if composition_data.member_ids else []
     
     # Check if composition already exists for this date
     existing = db.query(TeamDailyComposition).filter(
@@ -363,7 +412,7 @@ def create_daily_composition(
     
     if existing:
         # Update existing
-        existing.member_ids = json.dumps(composition_data.member_ids)
+        existing.member_ids = json.dumps(org_member_ids)
         existing.site_id = composition_data.site_id
         existing.notes = composition_data.notes
         db.commit()
@@ -375,7 +424,7 @@ def create_daily_composition(
             team_id=composition_data.team_id,
             date=composition_data.date,
             site_id=composition_data.site_id,
-            member_ids=json.dumps(composition_data.member_ids),
+            member_ids=json.dumps(org_member_ids),
             notes=composition_data.notes
         )
         db.add(composition)
@@ -384,7 +433,10 @@ def create_daily_composition(
     
     # Get member details
     member_ids_list = json.loads(composition.member_ids)
-    members_query = db.query(User).filter(User.id.in_(member_ids_list)).all()
+    members_query = db.query(User).filter(
+        User.id.in_(member_ids_list),
+        User.organization_id == current_user.organization_id
+    ).all() if member_ids_list else []
     
     members = [
         TeamMemberInfo(
@@ -421,7 +473,10 @@ def get_daily_compositions(
 ):
     """Get daily compositions for a team"""
     
-    team = db.query(Team).filter(Team.id == team_id).first()
+    team = db.query(Team).filter(
+        Team.id == team_id,
+        Team.organization_id == current_user.organization_id
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Team not found")
     
@@ -435,23 +490,42 @@ def get_daily_compositions(
         query = query.filter(TeamDailyComposition.date <= end_date)
     
     compositions = query.order_by(TeamDailyComposition.date.desc()).all()
+
+    parsed_ids_by_comp = {
+        comp.id: (json.loads(comp.member_ids) if comp.member_ids else [])
+        for comp in compositions
+    }
+    all_member_ids = list({uid for ids in parsed_ids_by_comp.values() for uid in ids})
+    all_site_ids = list({comp.site_id for comp in compositions if comp.site_id})
+
+    users_map = {
+        u.id: u for u in db.query(User).filter(
+            User.id.in_(all_member_ids),
+            User.organization_id == current_user.organization_id
+        ).all()
+    } if all_member_ids else {}
+    sites_map = {
+        s.id: s for s in db.query(ConstructionSite).filter(
+            ConstructionSite.id.in_(all_site_ids),
+            ConstructionSite.organization_id == current_user.organization_id
+        ).all()
+    } if all_site_ids else {}
     
     result = []
     for comp in compositions:
-        member_ids_list = json.loads(comp.member_ids)
-        members_query = db.query(User).filter(User.id.in_(member_ids_list)).all()
-        
+        member_ids_list = parsed_ids_by_comp.get(comp.id, [])
         members = [
             TeamMemberInfo(
                 user_id=user.id,
                 full_name=user.full_name,
                 employee_code=user.employee_code,
-                role_name=user.role.name
+                role_name=user.role.name if user.role else "Muncitor"
             )
-            for user in members_query
+            for uid in member_ids_list
+            if (user := users_map.get(uid)) is not None
         ]
         
-        site = db.query(ConstructionSite).filter(ConstructionSite.id == comp.site_id).first() if comp.site_id else None
+        site = sites_map.get(comp.site_id) if comp.site_id else None
         
         result.append(DailyCompositionResponse(
             id=comp.id,
@@ -477,7 +551,10 @@ def copy_from_previous_day(
 ):
     """Copy team composition from previous day"""
     
-    team = db.query(Team).filter(Team.id == team_id).first()
+    team = db.query(Team).filter(
+        Team.id == team_id,
+        Team.organization_id == current_user.organization_id
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Team not found")
     
@@ -543,20 +620,20 @@ def get_available_workers(
     allowed_codes = VISIBLE_ROLES.get(current_code, ["WORKER"])
 
     # Get role IDs that match the allowed codes
-    allowed_role_ids = [
-        r.id for r in db.query(Role).filter(Role.code.in_(allowed_codes)).all()
-    ]
+    allowed_roles = db.query(Role).filter(Role.code.in_(allowed_codes)).all()
+    roles_dict = {r.id: r for r in allowed_roles}
+    allowed_role_ids = list(roles_dict.keys())
 
     users = db.query(User).filter(
         User.organization_id == current_user.organization_id,
         User.is_active == True,
         User.id != current_user.id,
         User.role_id.in_(allowed_role_ids)
-    ).all()
+    ).all() if allowed_role_ids else []
 
     result = []
     for u in users:
-        role = db.query(Role).filter(Role.id == u.role_id).first()
+        role = roles_dict.get(u.role_id)
         result.append({
             "id": str(u.id),
             "full_name": u.full_name,
@@ -575,9 +652,12 @@ def get_team_status(
     db: Session = Depends(get_db)
 ):
     """Get live status for all team members (who's working, on break, etc.)"""
-    from app.models import Timesheet, TimesheetSegment, TimesheetLine, Role, LeaveRequest
+    from app.models import Timesheet, TimesheetSegment, TimesheetLine, Role, LeaveRequest, Activity as ActivityModel
 
-    team = db.query(Team).filter(Team.id == team_id).first()
+    team = db.query(Team).filter(
+        Team.id == team_id,
+        Team.organization_id == current_user.organization_id
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Team not found")
 
@@ -587,26 +667,69 @@ def get_team_status(
         TeamMember.is_active == True
     ).all()
 
-    today = date.today()
-    now = datetime.utcnow()
+    if not members_query:
+        return {
+            "team_id": team_id,
+            "team_name": team.name,
+            "members": []
+        }
+
+    today = get_local_today()
+    now = get_local_now()
+
+    user_ids = [user.id for _, user in members_query]
+    role_ids = list({user.role_id for _, user in members_query if user.role_id})
+    roles_dict = {
+        r.id: r for r in db.query(Role).filter(Role.id.in_(role_ids)).all()
+    } if role_ids else {}
+
+    timesheets_by_user = {}
+    for ts in db.query(Timesheet).filter(
+        Timesheet.owner_user_id.in_(user_ids),
+        Timesheet.date == today
+    ).all():
+        timesheets_by_user.setdefault(ts.owner_user_id, ts)
+
+    leaves_by_user = {}
+    for lv in db.query(LeaveRequest).filter(
+        LeaveRequest.user_id.in_(user_ids),
+        LeaveRequest.start_date <= today,
+        LeaveRequest.end_date >= today,
+        LeaveRequest.status == "approved"
+    ).all():
+        leaves_by_user.setdefault(lv.user_id, lv)
+
+    ts_ids = [ts.id for ts in timesheets_by_user.values()]
+    all_segments = db.query(TimesheetSegment).filter(
+        TimesheetSegment.timesheet_id.in_(ts_ids)
+    ).order_by(TimesheetSegment.check_in_time.asc()).all() if ts_ids else []
+    segments_by_ts = {}
+    for seg in all_segments:
+        segments_by_ts.setdefault(seg.timesheet_id, []).append(seg)
+
+    site_ids = list({seg.site_id for seg in all_segments if seg.site_id})
+    sites_dict = {
+        s.id: s for s in db.query(ConstructionSite).filter(ConstructionSite.id.in_(site_ids)).all()
+    } if site_ids else {}
+
+    all_lines = db.query(TimesheetLine).filter(
+        TimesheetLine.timesheet_id.in_(ts_ids)
+    ).all() if ts_ids else []
+    lines_by_ts = {}
+    for ln in all_lines:
+        lines_by_ts.setdefault(ln.timesheet_id, []).append(ln)
+
+    act_ids = list({ln.activity_id for ln in all_lines if ln.activity_id})
+    activities_dict = {
+        a.id: a for a in db.query(ActivityModel).filter(ActivityModel.id.in_(act_ids)).all()
+    } if act_ids else {}
+
     result = []
 
     for member, user in members_query:
-        role = db.query(Role).filter(Role.id == user.role_id).first()
-
-        # Find today's active timesheet
-        timesheet = db.query(Timesheet).filter(
-            Timesheet.owner_user_id == user.id,
-            Timesheet.date == today
-        ).first()
-
-        # Check if user is on leave
-        active_leave = db.query(LeaveRequest).filter(
-            LeaveRequest.user_id == user.id,
-            LeaveRequest.start_date <= today,
-            LeaveRequest.end_date >= today,
-            LeaveRequest.status == "approved"
-        ).first()
+        role = roles_dict.get(user.role_id)
+        timesheet = timesheets_by_user.get(user.id)
+        active_leave = leaves_by_user.get(user.id)
 
         status_info = {
             "user_id": str(user.id),
@@ -628,14 +751,11 @@ def get_team_status(
         }
 
         if timesheet:
-            # Get ALL segments for today (to aggregate total worked time)
-            all_segments = db.query(TimesheetSegment).filter(
-                TimesheetSegment.timesheet_id == timesheet.id
-            ).order_by(TimesheetSegment.check_in_time.asc()).all()
+            all_segments = segments_by_ts.get(timesheet.id, [])
 
             if all_segments:
                 # Use earliest check-in time
-                status_info["check_in_time"] = all_segments[0].check_in_time.isoformat()
+                status_info["check_in_time"] = format_local_iso(all_segments[0].check_in_time)
 
                 total_worked = 0
                 total_break = 0
@@ -668,29 +788,25 @@ def get_team_status(
                 status_info["worked_hours"] = round(max(0, total_worked), 2)
                 status_info["break_hours"] = round(max(0, total_break), 2)
                 status_info["is_on_break"] = is_on_break
-                status_info["check_out_time"] = all_segments[-1].check_out_time.isoformat() if all_segments[-1].check_out_time else None
+                status_info["check_out_time"] = format_local_iso(all_segments[-1].check_out_time) if all_segments[-1].check_out_time else None
 
                 # Find the first segment with a valid break (start AND end from same segment)
                 for seg in all_segments:
                     if seg.break_start_time:
-                        status_info["break_start_time"] = seg.break_start_time.isoformat()
-                        status_info["break_end_time"] = seg.break_end_time.isoformat() if seg.break_end_time else None
+                        status_info["break_start_time"] = format_local_iso(seg.break_start_time)
+                        status_info["break_end_time"] = format_local_iso(seg.break_end_time) if seg.break_end_time else None
                         break  # use first segment's break only
 
                 # Get site name from latest segment
                 latest_seg = all_segments[-1]
                 if latest_seg.site_id:
-                    site = db.query(ConstructionSite).filter(ConstructionSite.id == latest_seg.site_id).first()
+                    site = sites_dict.get(latest_seg.site_id)
                     if site:
                         status_info["site_name"] = site.name
 
             # Get activities
-            activities = db.query(TimesheetLine).filter(
-                TimesheetLine.timesheet_id == timesheet.id
-            ).all()
-            from app.models import Activity as ActivityModel
-            for act_line in activities:
-                activity = db.query(ActivityModel).filter(ActivityModel.id == act_line.activity_id).first()
+            for act_line in lines_by_ts.get(timesheet.id, []):
+                activity = activities_dict.get(act_line.activity_id)
                 if activity:
                     status_info["activities"].append({
                         "name": activity.name,

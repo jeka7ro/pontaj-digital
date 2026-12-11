@@ -113,8 +113,10 @@ def list_teams(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin),
 ):
-    """List all teams."""
-    teams = db.query(Team).order_by(Team.created_at.desc()).all()
+    """List all teams in the admin's organization."""
+    teams = db.query(Team).filter(
+        Team.organization_id == current_admin.organization_id
+    ).order_by(Team.created_at.desc()).all()
     return {"teams": _build_teams_dicts(teams, db)}
 
 
@@ -130,12 +132,18 @@ def create_team(
 
     leader = None
     if leader_id:
-        leader = db.query(User).filter(User.id == leader_id).first()
+        leader = db.query(User).filter(
+            User.id == leader_id,
+            User.organization_id == current_admin.organization_id,
+        ).first()
         if not leader:
             raise HTTPException(status_code=404, detail="Șeful de echipă selectat nu a fost găsit")
 
     if site_id:
-        site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+        site = db.query(ConstructionSite).filter(
+            ConstructionSite.id == site_id,
+            ConstructionSite.organization_id == current_admin.organization_id,
+        ).first()
         if not site:
             raise HTTPException(status_code=404, detail="Șantierul selectat nu a fost găsit")
 
@@ -165,7 +173,10 @@ def update_team(
     current_admin: Admin = Depends(get_current_admin),
 ):
     """Update a team."""
-    team = db.query(Team).filter(Team.id == team_id).first()
+    team = db.query(Team).filter(
+        Team.id == team_id,
+        Team.organization_id == current_admin.organization_id,
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Echipa nu a fost găsită")
 
@@ -174,14 +185,20 @@ def update_team(
     if "team_leader_id" in data.model_fields_set:
         leader_id = _normalize_optional_id(data.team_leader_id)
         if leader_id:
-            leader = db.query(User).filter(User.id == leader_id).first()
+            leader = db.query(User).filter(
+                User.id == leader_id,
+                User.organization_id == current_admin.organization_id,
+            ).first()
             if not leader:
                 raise HTTPException(status_code=404, detail="Șeful de echipă selectat nu a fost găsit")
         team.team_leader_id = leader_id
     if "site_id" in data.model_fields_set:
         site_id = _normalize_optional_id(data.site_id)
         if site_id:
-            site = db.query(ConstructionSite).filter(ConstructionSite.id == site_id).first()
+            site = db.query(ConstructionSite).filter(
+                ConstructionSite.id == site_id,
+                ConstructionSite.organization_id == current_admin.organization_id,
+            ).first()
             if not site:
                 raise HTTPException(status_code=404, detail="Șantierul selectat nu a fost găsit")
         team.site_id = site_id
@@ -204,7 +221,10 @@ def set_team_members(
     current_admin: Admin = Depends(get_current_admin),
 ):
     """Set the list of members for a team (replaces existing)."""
-    team = db.query(Team).filter(Team.id == team_id).first()
+    team = db.query(Team).filter(
+        Team.id == team_id,
+        Team.organization_id == current_admin.organization_id,
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Echipa nu a fost găsită")
 
@@ -225,7 +245,10 @@ def delete_team(
     current_admin: Admin = Depends(get_current_admin),
 ):
     """Delete a team."""
-    team = db.query(Team).filter(Team.id == team_id).first()
+    team = db.query(Team).filter(
+        Team.id == team_id,
+        Team.organization_id == current_admin.organization_id,
+    ).first()
     if not team:
         raise HTTPException(status_code=404, detail="Echipa nu a fost găsită")
 
@@ -242,7 +265,10 @@ def get_available_users(
 ):
     """Get all users that can be team leaders or members."""
     roles_dict = {r.id: r for r in db.query(Role).all()}
-    users = db.query(User).filter(User.is_active == True).all()
+    users = db.query(User).filter(
+        User.organization_id == current_admin.organization_id,
+        User.is_active == True,
+    ).all()
     result = []
     for u in users:
         role = roles_dict.get(u.role_id)

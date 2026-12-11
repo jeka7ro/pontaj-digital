@@ -10,7 +10,9 @@
     "teams": "Csapatok",
     "settings": "Beállítások",
     "notifications": "Értesítések",
-    "fleet": "Járműpark"
+    "fleet": "Járműpark",
+    "clients": "Ügyfelek",
+    "warehouse": "Raktár"
   },
   "common": {
     "save": "Mentés",
@@ -87,7 +89,15 @@
     "optional": "optional",
     "notifications": "Notifications",
     "add_photo": "Add Photo",
-    "save_draft": "Save Draft"
+    "save_draft": "Save Draft",
+    "clear": "Törlés",
+    "create": "Létrehozás",
+    "delete_photo": "Fotó törlése",
+    "edit_category": "Kategória szerkesztése",
+    "error": "Hiba",
+    "errors_list": "Hibák",
+    "rename": "Átnevezés",
+    "solution_by": "Digitális megoldás:"
   },
   "users": {
     "title": "Alkalmazottak kezelése",
@@ -160,7 +170,12 @@
       "message": "Biztosan törölni szeretné a {{count}} kiválasztott alkalmazottat?"
     },
     "driver": "sofőr",
-    "drivers": "sofőrök"
+    "drivers": "sofőrök",
+    "code": "Kód",
+    "date": "Dátum",
+    "employee": "Alkalmazott",
+    "search_name": "Keresés név szerint",
+    "search_name_code": "Keresés név vagy kód alapján"
   },
   "sites": {
     "title": "Építkezések",
@@ -242,7 +257,49 @@
     "delete_vehicle": "Jármű Törlése",
     "no_vehicles": "Nincs jármű",
     "save_vehicle": "Jármű Mentése",
-    "confirm_delete_vehicle": "Biztosan törölni akarod ezt a járművet?"
+    "confirm_delete_vehicle": "Biztosan törölni akarod ezt a járművet?",
+    "delete_confirm_msg": "Biztosan törölni szeretné:",
+    "errors": {
+      "delete": "Hiba a jármű törlésekor",
+      "load": "Hiba a flotta betöltésekor",
+      "save": "Hiba a jármű mentésekor"
+    },
+    "drivers": "Sofőrök",
+    "drivers_desc": "Jelölje be a használatra jogosult alkalmazottakat (sofőrök/gépkezelők).",
+    "placeholders": {
+      "name": "Pl.: Dacia Duster",
+      "notes": "Opcionális részletek...",
+      "plate": "Pl.: B 12 ABC"
+    },
+    "plate_number": "Rendszám",
+    "sites_desc": "Jelölje be az építkezéseket, ahová ez a jármű vagy gép ki van rendelve.",
+    "type": "Típus",
+    "statuses": {
+      "active": "Aktív",
+      "inactive": "Inaktív",
+      "maintenance": "Karbantartás",
+      "service": "Szervizben"
+    },
+    "types": {
+      "car": "Személyautó",
+      "cherry_picker": "Emelőkosaras jármű",
+      "compactor": "Tömörítő / Úthenger",
+      "concrete_mixer": "Betonkeverő",
+      "crane": "Daru",
+      "crane_truck": "Darus teherautó",
+      "excavator": "Kotró / Exkavátor",
+      "forklift": "Targoncák",
+      "generator": "Generátor",
+      "grader": "Gréder",
+      "mobile_workshop": "Mobil műhely",
+      "other": "Egyéb",
+      "pickup_4x4": "Pick-up / 4x4",
+      "pile_driver": "Cölöpverő / Fúrógép",
+      "telehandler": "Teleszkópos rakodó",
+      "tractor_trailer": "Nyerges vontató + félpótkocsi",
+      "truck": "Teherautó",
+      "van": "Furgon"
+    }
   },
   "reports": {
     "title": "Jelentések",
@@ -284,7 +341,8 @@
       "hours_day": "Órák naponta",
       "workers": "Munkások",
       "site_distribution": "Építkezések megoszlása",
-      "employee_ranking": "Alkalmazottak rangsora"
+      "employee_ranking": "Alkalmazottak rangsora",
+      "hours": "Órák"
     },
     "tabs": {
       "timesheets": "Munkaidő-részletek",
@@ -312,7 +370,8 @@
     "worker_access": "Munkás hozzáférés",
     "pin": "PIN kód",
     "enter_code": "Adja meg az alkalmazotti kódot",
-    "enter_pin": "Adja meg a PIN kódját"
+    "enter_pin": "Adja meg a PIN kódját",
+    "authenticating": "Bejelentkezés"
   },
   "timesheets": {
     "title": "Munkaidő-nyilvántartás",
@@ -358,7 +417,8 @@
     "status": {
       "break": "Szünet",
       "finished": "Befejezett",
-      "working": "Dolgozik"
+      "working": "Dolgozik",
+      "not_clocked_in": "Nincs becsekkolva"
     },
     "clock_in": "Clock In",
     "on_site": "You are on site",
@@ -421,7 +481,10 @@
     "manage_daily": "Manage your daily timesheets",
     "create_first_start": "Create your first timesheet to get started",
     "create_timesheet": "Create Timesheet",
-    "distance": "distance"
+    "distance": "distance",
+    "table": {
+      "break_minutes": "Szünet (perc)"
+    }
   },
   "dashboard": {
     "title": "Vezérlőpult",
@@ -471,7 +534,27 @@
     "manage_catalog": "Katalógus kezelése",
     "manage_users": "Felhasználók kezelése",
     "no_active_workers": "Jelenleg nincs aktív munkás",
-    "workers_appear_here": "Check-in után jelennek meg"
+    "workers_appear_here": "Check-in után jelennek meg",
+    "all_in_progress": "Mind folyamatban",
+    "change_last_month": "az előző hónaphoz képest",
+    "change_this_week": "ezen a héten",
+    "clock_in_gps": "Munkaidő rögzítése GPS-szel",
+    "complete_daily": "Napi jelenléti ív kitöltése",
+    "hours_this_month": "Havi órák",
+    "manage_team": "Csapat kezelése",
+    "settings": "Beállítások",
+    "welcome_back": "Üdv újra",
+    "all_ok": "Minden rendben!",
+    "finished_today": "Ma befejezve",
+    "no_alerts": "Nincs riasztás vagy késés",
+    "outside_zone": "Zónán kívül",
+    "production_today": "Mai termelés",
+    "recent_timesheets": "Legutóbbi jelenléti ívek",
+    "reported_activities_today": "Ma jelentett tevékenységek",
+    "todays_shift": "Mai műszak",
+    "total_days_worked": "Ledolgozott napok (összesen)",
+    "will_appear_on_checkin": "Becsekkolás után jelennek meg",
+    "reported_activities": "Jelentett tevékenységek"
   },
   "settings": {
     "title": "Beállítások",
@@ -506,7 +589,38 @@
     "units": {
       "buc": "db (darab)",
       "sqm": "m² (négyzetméter)"
-    }
+    },
+    "active_count": "Aktív",
+    "add_cat_activity": "Tevékenység hozzáadása kategóriához",
+    "category_name": "Kategória neve",
+    "color": "Szín",
+    "create_category": "Kategória létrehozása",
+    "deactivated": {
+      "message": "A tevékenység inaktívként lett megjelölve.",
+      "title": "Inaktív tevékenység"
+    },
+    "delete": {
+      "activity_message": "Biztosan törölni szeretné csak ezt a tevékenységet?",
+      "activity_title": "Tevékenység törlése",
+      "category_message": "Biztosan törölni szeretné a kategóriát? Ez a hozzá tartozó tevékenységeket is törli.",
+      "category_title": "Kategória törlése"
+    },
+    "edit_activity": "Tevékenység szerkesztése",
+    "edit_category": "Kategória szerkesztése",
+    "errors": {
+      "delete_activity": "Hiba a tevékenység törlésekor",
+      "delete_category": "Hiba a kategória törlésekor",
+      "save_activity": "Hiba a tevékenység mentésekor",
+      "save_category": "Hiba a kategória mentésekor"
+    },
+    "inactive_count": "Inaktív",
+    "new_category": "Új kategória",
+    "no_categories": "Nincs meghatározott kategória",
+    "no_categories_hint": "Hozzon létre egy kategóriát a tevékenységek csoportosításához",
+    "no_match": "Nem található megfelelő tevékenység",
+    "rules": "Norma / Szabályok",
+    "subtitle": "Tevékenységkatalógus és munkanormák kezelése",
+    "total_activities": "Összes tevékenység"
   },
   "notifications": {
     "title": "Értesítések",
@@ -693,5 +807,12 @@
     "assign_employees": "Alkalmazottak Kiosztása",
     "assigned_employees": "Kiosztott Alkalmazottak",
     "no_employees_assigned": "Nincs alkalmazott"
+  },
+  "photos": {
+    "add_description": "Leírás hozzáadása",
+    "delete_multiple_confirm": "Biztosan törölni szeretne {{count}} kiválasztott fotót?",
+    "delete_single_confirm": "Biztosan törli ezt a fotót?",
+    "no_photos_yet": "Még nincs feltöltött fotó",
+    "no_photos_yet_desc": "Az építkezésekről feltöltött fotók itt jelennek meg"
   }
 }

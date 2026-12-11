@@ -10,7 +10,9 @@
     "teams": "Teams",
     "settings": "Settings",
     "notifications": "Notifications",
-    "fleet": "Fleet"
+    "fleet": "Fleet",
+    "clients": "Clients",
+    "warehouse": "Warehouse"
   },
   "common": {
     "save": "Save",
@@ -87,7 +89,15 @@
     "optional": "optional",
     "notifications": "Notifications",
     "add_photo": "Add Photo",
-    "save_draft": "Save Draft"
+    "save_draft": "Save Draft",
+    "clear": "Clear",
+    "create": "Create",
+    "delete_photo": "Delete photo",
+    "edit_category": "Edit category",
+    "error": "Error",
+    "errors_list": "Errors",
+    "rename": "Rename",
+    "solution_by": "A digital solution by"
   },
   "users": {
     "title": "Employee Management",
@@ -160,7 +170,12 @@
       "message": "Are you sure you want to delete {{count}} selected employees?"
     },
     "driver": "driver",
-    "drivers": "drivers"
+    "drivers": "drivers",
+    "code": "Code",
+    "date": "Date",
+    "employee": "Employee",
+    "search_name": "Search by name",
+    "search_name_code": "Search by name or code"
   },
   "sites": {
     "title": "Sites Management",
@@ -242,7 +257,49 @@
     "delete_vehicle": "Delete Vehicle",
     "no_vehicles": "No vehicles found",
     "save_vehicle": "Save Vehicle",
-    "confirm_delete_vehicle": "Are you sure you want to delete this vehicle?"
+    "confirm_delete_vehicle": "Are you sure you want to delete this vehicle?",
+    "delete_confirm_msg": "Are you sure you want to delete",
+    "errors": {
+      "delete": "Error deleting vehicle",
+      "load": "Error loading fleet",
+      "save": "Error saving vehicle"
+    },
+    "drivers": "Drivers",
+    "drivers_desc": "Check the employees (drivers/operators) authorized to use it.",
+    "placeholders": {
+      "name": "E.g.: Dacia Duster",
+      "notes": "Optional details...",
+      "plate": "E.g.: B 12 ABC"
+    },
+    "plate_number": "License Plate",
+    "sites_desc": "Check the construction sites where this vehicle or equipment is assigned.",
+    "statuses": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "maintenance": "Maintenance",
+      "service": "In Service"
+    },
+    "type": "Type",
+    "types": {
+      "car": "Car",
+      "cherry_picker": "Aerial Work Platform",
+      "compactor": "Compactor",
+      "concrete_mixer": "Concrete Mixer",
+      "crane": "Crane",
+      "crane_truck": "Crane Truck",
+      "excavator": "Excavator",
+      "forklift": "Forklift",
+      "generator": "Generator",
+      "grader": "Grader",
+      "mobile_workshop": "Mobile Workshop",
+      "other": "Other",
+      "pickup_4x4": "Pick-up / 4x4",
+      "pile_driver": "Drilling / Piling Rig",
+      "telehandler": "Telehandler",
+      "tractor_trailer": "Tractor + Semi-trailer",
+      "truck": "Truck",
+      "van": "Van"
+    }
   },
   "reports": {
     "title": "Reports",
@@ -284,7 +341,8 @@
       "hours_day": "Hours by Day",
       "workers": "Workers",
       "site_distribution": "Site Distribution",
-      "employee_ranking": "Employee Ranking"
+      "employee_ranking": "Employee Ranking",
+      "hours": "Hours"
     },
     "tabs": {
       "timesheets": "Timesheet Details",
@@ -312,7 +370,8 @@
     "worker_access": "Worker access",
     "pin": "PIN",
     "enter_code": "Enter employee code",
-    "enter_pin": "Enter your PIN"
+    "enter_pin": "Enter your PIN",
+    "authenticating": "Authenticating"
   },
   "timesheets": {
     "title": "Timesheets",
@@ -358,7 +417,8 @@
     "status": {
       "break": "Break",
       "finished": "Finished",
-      "working": "Working"
+      "working": "Working",
+      "not_clocked_in": "Not clocked in"
     },
     "clock_in": "Clock In",
     "on_site": "You are on site",
@@ -421,7 +481,10 @@
     "manage_daily": "Manage your daily timesheets",
     "create_first_start": "Create your first timesheet to get started",
     "create_timesheet": "Create Timesheet",
-    "distance": "distance"
+    "distance": "distance",
+    "table": {
+      "break_minutes": "Break (min)"
+    }
   },
   "dashboard": {
     "title": "Command Center",
@@ -449,7 +512,46 @@
     "total_workers": "Total Workers",
     "assigned_vehicles": "Assigned Vehicles",
     "no_active_workers": "No active workers right now",
-    "workers_appear_here": "They will appear when they check-in"
+    "workers_appear_here": "They will appear when they check-in",
+    "all_in_progress": "All in progress",
+    "change_last_month": "vs last month",
+    "change_this_week": "this week",
+    "clock_in_gps": "Clock in with GPS location",
+    "complete_daily": "Complete daily timesheet",
+    "hours_this_month": "Hours This Month",
+    "manage_team": "Manage team",
+    "settings": "Settings",
+    "welcome_back": "Welcome back",
+    "activities": "Activities",
+    "all_ok": "Everything is OK!",
+    "break": "Break",
+    "check_in": "Check-in",
+    "done": "Finished",
+    "finished_today": "Finished Today",
+    "generate_report": "Generate Excel report",
+    "gps_lost": "GPS lost",
+    "hourly_activity": "Hourly Activity — Today",
+    "late_arrivals": "Late Arrivals",
+    "live_workers_title": "Active Workers — Live",
+    "manage_catalog": "Manage catalog",
+    "manage_users": "Employee management",
+    "no_alerts": "No alerts or late arrivals",
+    "on_break_status": "Break",
+    "outside_zone": "Outside zone",
+    "production_today": "Production Today",
+    "recent_timesheets": "Recent Timesheets",
+    "reported_activities": "Reported activities",
+    "reported_activities_today": "Reported Activities Today",
+    "site": "Site",
+    "site_distribution": "Site Distribution — Today",
+    "todays_shift": "Today's Shift",
+    "top_performers_today": "Top Performers — Today",
+    "total_days_worked": "Days worked (total)",
+    "view_timesheets": "View live timesheets",
+    "will_appear_on_checkin": "Will appear after check-in",
+    "worker": "Worker",
+    "workers_per_day": "Workers per Day — Last 7 Days",
+    "working": "Working"
   },
   "settings": {
     "title": "Settings",
@@ -484,7 +586,38 @@
     "units": {
       "buc": "pcs",
       "sqm": "sqm"
-    }
+    },
+    "active_count": "Active",
+    "add_cat_activity": "Add activity to category",
+    "category_name": "Category Name",
+    "color": "Color",
+    "create_category": "Create Category",
+    "deactivated": {
+      "message": "The activity has been marked as inactive.",
+      "title": "Activity Inactive"
+    },
+    "delete": {
+      "activity_message": "Are you sure you want to delete only this activity?",
+      "activity_title": "Delete Activity",
+      "category_message": "Are you sure you want to delete the category? This will also delete its associated activities.",
+      "category_title": "Delete Category"
+    },
+    "edit_activity": "Edit Activity",
+    "edit_category": "Edit Category",
+    "errors": {
+      "delete_activity": "Error deleting activity",
+      "delete_category": "Error deleting category",
+      "save_activity": "Error saving activity",
+      "save_category": "Error saving category"
+    },
+    "inactive_count": "Inactive",
+    "new_category": "New Category",
+    "no_categories": "No categories defined",
+    "no_categories_hint": "Define a category to group activities",
+    "no_match": "No matching activities found",
+    "rules": "Norm / Rules",
+    "subtitle": "Manage the activity catalog and work norms",
+    "total_activities": "Total Activities"
   },
   "notifications": {
     "title": "Notifications",
@@ -671,5 +804,12 @@
     "assign_employees": "Assign Employees",
     "assigned_employees": "Assigned Employees",
     "no_employees_assigned": "No employees"
+  },
+  "photos": {
+    "add_description": "Add description",
+    "delete_multiple_confirm": "Are you sure you want to delete {{count}} selected photos?",
+    "delete_single_confirm": "Are you sure you want to delete this photo?",
+    "no_photos_yet": "No photos uploaded yet",
+    "no_photos_yet_desc": "Photos uploaded from construction sites will appear here"
   }
 }

@@ -383,7 +383,7 @@ export default function ActivitiesManagement() {
                             <div key={catKey} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
                                 {/* Category Header */}
                                 <div
-                                    className="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-slate-50 transition-colors"
+                                    className="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors"
                                     onClick={() => toggleCategory(cat.id)}
                                 >
                                     <div className="flex items-center gap-3">
@@ -396,8 +396,8 @@ export default function ActivitiesManagement() {
                                             className="w-4 h-4 rounded-full"
                                             style={{ backgroundColor: catColor }}
                                         />
-                                        <h3 className="text-lg font-bold text-slate-900">{cat.name}</h3>
-                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">{cat.name}</h3>
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300">
                                             {cat.activities.length} {t('dashboard.activities')}
                                         </span>
                                     </div>
@@ -432,7 +432,7 @@ export default function ActivitiesManagement() {
 
                                 {/* Activities Table */}
                                 {isExpanded && (
-                                    <div className="border-t border-slate-200">
+                                    <div className="border-t border-[var(--ui-separator)]">
                                         {filteredActivities.length === 0 ? (
                                             <div className="px-6 py-8 text-center text-slate-400 text-sm">
                                                 {t('activities.no_match')}
@@ -676,19 +676,23 @@ export default function ActivitiesManagement() {
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('activities.unit_measure')}</label>
-                                        <select
+                                        <label htmlFor="activity-unit-select" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('activities.unit_measure')}</label>
+                                        <SearchableSelect
+                                            id="activity-unit-select"
+                                            showEmptyOption={false}
+                                            allowClear={false}
                                             value={activityForm.unit_type}
-                                            onChange={(e) => setActivityForm({ ...activityForm, unit_type: e.target.value })}
-                                            className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                                        >
-                                            <option value="buc">{t('activities.units.buc')}</option>
-                                            <option value="ore">ore</option>
-                                            <option value="m">m (metri)</option>
-                                            <option value="m²">{t('activities.units.sqm')}</option>
-                                            <option value="buc/set">buc/set</option>
-                                            <option value="kg">kg (kilograme)</option>
-                                        </select>
+                                            onChange={(val) => setActivityForm({ ...activityForm, unit_type: val })}
+                                            searchPlaceholder="Caută unitate..."
+                                            options={[
+                                                { value: 'buc', label: t('activities.units.buc') },
+                                                { value: 'ore', label: 'ore' },
+                                                { value: 'm', label: 'm (metri)' },
+                                                { value: 'm²', label: t('activities.units.sqm') },
+                                                { value: 'buc/set', label: 'buc/set' },
+                                                { value: 'kg', label: 'kg (kilograme)' },
+                                            ]}
+                                        />
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('activities.sort_order')}</label>
@@ -746,14 +750,14 @@ export default function ActivitiesManagement() {
 
 function StatsCard({ label, value, icon: Icon, color }) {
     return (
-        <div className="bg-white rounded-3xl border border-slate-300 shadow-sm p-6 hover:shadow-md transition-shadow">
+        <div className="ui-card rounded-2xl p-6 hover:shadow-md transition-shadow">
             <div className="flex items-center gap-4">
-                <div className={`p-3 bg-gradient-to-br ${color} rounded-xl`}>
+                <div className={`p-3 bg-gradient-to-br ${color} rounded-2xl`}>
                     <Icon className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                    <p className="text-sm text-slate-600">{label}</p>
-                    <p className="text-2xl font-bold text-slate-900">{value}</p>
+                    <p className="text-sm text-slate-600 dark:text-slate-400">{label}</p>
+                    <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">{value}</p>
                 </div>
             </div>
         </div>

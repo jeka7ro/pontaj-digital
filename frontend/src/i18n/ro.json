@@ -10,7 +10,9 @@
     "teams": "Echipe",
     "settings": "Setări",
     "notifications": "Notificări",
-    "fleet": "Parc Auto"
+    "fleet": "Parc Auto",
+    "clients": "Clienți",
+    "warehouse": "Magazie"
   },
   "common": {
     "save": "Salvează",
@@ -87,7 +89,15 @@
     "optional": "opțional",
     "notifications": "Notificări",
     "add_photo": "Adaugă",
-    "save_draft": "Salvează Draft"
+    "save_draft": "Salvează Draft",
+    "clear": "Șterge căutarea",
+    "create": "Creează",
+    "delete_photo": "Șterge poza",
+    "edit_category": "Editează categoria",
+    "error": "Eroare",
+    "errors_list": "Erori",
+    "rename": "Redenumește",
+    "solution_by": "O soluție digitală de"
   },
   "users": {
     "title": "Gestionare Angajați",
@@ -160,7 +170,12 @@
       "message": "Ești sigur că vrei să ștergi cei {{count}} angajați selectați?"
     },
     "driver": "șofer",
-    "drivers": "șoferi"
+    "drivers": "șoferi",
+    "code": "Cod",
+    "date": "Dată",
+    "employee": "Angajat",
+    "search_name": "Caută după nume",
+    "search_name_code": "Caută după nume sau cod"
   },
   "sites": {
     "title": "Gestionare Șantiere",
@@ -278,6 +293,12 @@
       "inactive": "Inactiv",
       "maintenance": "Mentenanță",
       "service": "În Service"
+    },
+    "delete_confirm_msg": "Sigur dorești să ștergi",
+    "errors": {
+      "delete": "Eroare la ștergerea vehiculului",
+      "load": "Eroare la încărcarea parcului auto",
+      "save": "Eroare la salvarea vehiculului"
     }
   },
   "reports": {
@@ -320,7 +341,8 @@
       "hours_day": "Ore pe Zi",
       "workers": "Muncitori",
       "site_distribution": "Distribuție pe Șantiere",
-      "employee_ranking": "Clasament Angajați"
+      "employee_ranking": "Clasament Angajați",
+      "hours": "Ore"
     },
     "tabs": {
       "timesheets": "Detalii Pontaj",
@@ -348,7 +370,8 @@
     "worker_access": "Acces muncitori",
     "pin": "PIN",
     "enter_code": "Introdu codul de angajat",
-    "enter_pin": "Introdu PIN-ul"
+    "enter_pin": "Introdu PIN-ul",
+    "authenticating": "Se autentifică"
   },
   "timesheets": {
     "title": "Pontaje",
@@ -394,7 +417,8 @@
     "status": {
       "break": "Pauză",
       "finished": "Terminat",
-      "working": "Lucrează"
+      "working": "Lucrează",
+      "not_clocked_in": "Nepontat"
     },
     "clock_in": "Pontaj",
     "on_site": "Ești pe șantier",
@@ -457,7 +481,10 @@
     "manage_daily": "Gestionează pontajele tale zilnice",
     "create_first_start": "Creează primul tău pontaj pentru a începe",
     "create_timesheet": "Creează Pontaj",
-    "distance": "distanță"
+    "distance": "distanță",
+    "table": {
+      "break_minutes": "Pauză (min)"
+    }
   },
   "dashboard": {
     "title": "Tablou de Bord",
@@ -515,7 +542,16 @@
     "on_break_status": "Pauză",
     "done": "Terminat",
     "working": "Lucrează",
-    "workers_appear_here": "Vor apărea când fac check-in"
+    "workers_appear_here": "Vor apărea când fac check-in",
+    "all_in_progress": "Toate în desfășurare",
+    "change_last_month": "față de luna trecută",
+    "change_this_week": "săptămâna aceasta",
+    "clock_in_gps": "Pontaj cu locație GPS",
+    "complete_daily": "Completează pontajul zilnic",
+    "hours_this_month": "Ore Luna Aceasta",
+    "manage_team": "Gestionează echipa",
+    "settings": "Setări",
+    "welcome_back": "Bine ai revenit"
   },
   "settings": {
     "title": "Setări",
@@ -768,5 +804,12 @@
     "assign_employees": "Repartizează Angajați",
     "assigned_employees": "Angajați Repartizați",
     "no_employees_assigned": "Niciun angajat"
+  },
+  "photos": {
+    "add_description": "Adaugă descriere",
+    "delete_multiple_confirm": "Sigur dorești să ștergi {{count}} poze selectate?",
+    "delete_single_confirm": "Sigur dorești să ștergi această poză?",
+    "no_photos_yet": "Nicio poză încărcată încă",
+    "no_photos_yet_desc": "Pozele încărcate de pe șantiere vor apărea aici"
   }
 }

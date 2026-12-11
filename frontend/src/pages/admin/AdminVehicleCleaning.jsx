@@ -3,8 +3,11 @@ import { format } from 'date-fns';
 import { ro } from 'date-fns/locale';
 import { Search, Image as ImageIcon, Sparkles, X, ChevronRight, ChevronLeft, Download, ZoomIn, Trash2, AlertTriangle } from 'lucide-react';
 import api from '../../lib/api';
+import { useUIStore } from '../../store/uiStore';
+import { resolveMediaUrl } from '../../lib/media';
 
 export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
+    const { showToast } = useUIStore();
     const [sessions, setSessions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
@@ -71,7 +74,7 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
             setDeleteSessionId(null);
         } catch (err) {
             console.error('Error deleting session:', err);
-            alert('A apărut o eroare la ștergerea dosarului.');
+            showToast('A apărut o eroare la ștergerea dosarului.', 'error');
         } finally {
             setIsDeleting(false);
         }
@@ -88,9 +91,10 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
             }
         }
         
-        return s.vehicle_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-               s.vehicle_plate.toLowerCase().includes(searchQuery.toLowerCase()) ||
-               s.user_name.toLowerCase().includes(searchQuery.toLowerCase());
+        const q = searchQuery.toLowerCase();
+        return (s.vehicle_name || '').toLowerCase().includes(q) ||
+               (s.vehicle_plate || '').toLowerCase().includes(q) ||
+               (s.user_name || '').toLowerCase().includes(q);
     });
 
     const paginatedSessions = filteredSessions.slice((page - 1) * rowsPerPage, page * rowsPerPage);
@@ -107,9 +111,9 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
                     <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Curățenie Auto</h1>
                 </div>
             )}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden rounded-3xl">
+            <div className="ui-card shadow-sm overflow-hidden rounded-3xl">
             {!vehicleId && (
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700/50">
+                <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-[var(--ui-separator)]">
                     <div className="relative w-full sm:w-64">
                         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
@@ -175,13 +179,13 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
                                         <div className="flex items-center gap-2 group">
                                             <div className="flex -space-x-2">
                                                 {Object.values(session.photos?.exterior || {}).slice(0,2).map((url, i) => (
-                                                    <img key={`ext-${i}`} src={url} className="w-8 h-8 rounded-full border-2 border-white object-cover" />
+                                                    <img key={`ext-${i}`} src={resolveMediaUrl(url)} alt="" className="w-8 h-8 rounded-xl border-2 border-white dark:border-zinc-800 object-cover bg-[var(--ui-surface-subtle)]" onError={(e) => { e.currentTarget.style.display = 'none' }} />
                                                 ))}
                                                 {Object.values(session.photos?.interior || {}).slice(0,2).map((url, i) => (
-                                                    <img key={`int-${i}`} src={url} className="w-8 h-8 rounded-full border-2 border-white object-cover" />
+                                                    <img key={`int-${i}`} src={resolveMediaUrl(url)} alt="" className="w-8 h-8 rounded-xl border-2 border-white dark:border-zinc-800 object-cover bg-[var(--ui-surface-subtle)]" onError={(e) => { e.currentTarget.style.display = 'none' }} />
                                                 ))}
                                             </div>
-                                            <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded-full group-hover:bg-blue-100 transition-colors">
+                                            <span className="text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-full group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors">
                                                 Verifică dosar
                                             </span>
                                         </div>
@@ -249,21 +253,23 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
 
             {/* Photo Viewer Modal */}
             {selectedSession && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm overflow-y-auto">
-                    <div className="bg-white dark:bg-slate-800 w-full max-w-4xl rounded-3xl shadow-2xl overflow-hidden my-auto">
-                        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 ui-sheet-backdrop overflow-y-auto overscroll-contain" onClick={() => setSelectedSession(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-4xl overflow-hidden my-auto" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header flex items-center justify-between p-4 sm:p-6">
                             <div>
-                                <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <h3 className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2">
                                     <Sparkles className="w-5 h-5 text-blue-500" />
                                     Dosar Curățenie: {selectedSession.vehicle_name}
                                 </h3>
-                                <p className="text-sm text-slate-500 mt-1">
+                                <p className="text-sm text-[var(--ui-label-secondary)] mt-1">
                                     Trimis de {selectedSession.user_name} la {format(new Date(selectedSession.created_at), "dd MMMM yyyy, HH:mm", { locale: ro })}
                                 </p>
                             </div>
                             <button
+                                type="button"
+                                aria-label="Închide"
                                 onClick={() => setSelectedSession(null)}
-                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
+                                className="p-2 text-slate-400 hover:text-[var(--ui-label)] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors"
                             >
                                 <X className="w-6 h-6" />
                             </button>
@@ -316,23 +322,24 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
 
             {/* Delete Confirmation Modal */}
             {deleteSessionId && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60">
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden transition-all">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain" onClick={() => !isDeleting && setDeleteSessionId(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
                         <div className="p-6">
                             <div className="flex items-center gap-4 mb-4">
                                 <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
                                     <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400" />
                                 </div>
                                 <div>
-                                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">Ștergere dosar curățenie</h3>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Ești sigur că vrei să ștergi acest dosar? Acțiunea este ireversibilă și pozele vor dispărea din istoric.</p>
+                                    <h3 className="text-lg font-bold text-[var(--ui-label)]">Ștergere dosar curățenie</h3>
+                                    <p className="text-sm text-[var(--ui-label-secondary)] mt-1">Ești sigur că vrei să ștergi acest dosar? Acțiunea este ireversibilă și pozele vor dispărea din istoric.</p>
                                 </div>
                             </div>
                             <div className="flex items-center justify-end gap-3 mt-6">
                                 <button
+                                    type="button"
                                     onClick={() => setDeleteSessionId(null)}
                                     disabled={isDeleting}
-                                    className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 rounded-xl transition-colors disabled:opacity-50"
+                                    className="ui-btn-secondary disabled:opacity-50"
                                 >
                                     Anulează
                                 </button>

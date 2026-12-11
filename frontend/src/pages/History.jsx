@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../lib/api'
+import { getTodayBerlin, addDaysBerlin } from '../lib/date'
 import {
     ArrowLeft, Calendar, ChevronLeft, ChevronRight, Building2,
     Loader2, Clock, Coffee, MapPinOff
@@ -16,7 +17,7 @@ function formatHoursMinutes(hours) {
 
 export default function History() {
     const navigate = useNavigate()
-    const [historyDate, setHistoryDate] = useState(new Date().toISOString().split('T')[0])
+    const [historyDate, setHistoryDate] = useState(getTodayBerlin())
     const [historyData, setHistoryData] = useState(null)
     const [historyLoading, setHistoryLoading] = useState(true)
     const [historyDates, setHistoryDates] = useState([])
@@ -43,11 +44,9 @@ export default function History() {
     }, [])
 
     const changeDate = (delta) => {
-        const d = new Date(historyDate)
-        d.setDate(d.getDate() + delta)
-        const today = new Date()
-        if (delta > 0 && d > today) return
-        const newDate = d.toISOString().split('T')[0]
+        const newDate = addDaysBerlin(historyDate, delta)
+        const todayStr = getTodayBerlin()
+        if (delta > 0 && newDate > todayStr) return
         setHistoryDate(newDate)
         fetchHistory(newDate)
     }
@@ -88,7 +87,7 @@ export default function History() {
                         <input
                             type="date"
                             value={historyDate}
-                            max={new Date().toISOString().split('T')[0]}
+                            max={getTodayBerlin()}
                             onChange={(e) => {
                                 setHistoryDate(e.target.value)
                                 fetchHistory(e.target.value)
@@ -97,7 +96,7 @@ export default function History() {
                         />
                         <button
                             onClick={() => changeDate(1)}
-                            disabled={historyDate >= new Date().toISOString().split('T')[0]}
+                            disabled={historyDate >= getTodayBerlin()}
                             className="p-2 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-30"
                         >
                             <ChevronRight className="w-5 h-5 text-slate-500" />

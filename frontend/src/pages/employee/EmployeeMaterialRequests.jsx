@@ -3,6 +3,8 @@ import { PackageSearch, Plus, ChevronLeft, Send, Loader2, CheckCircle, Clock, XC
 import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import { useAuthStore } from '../../store/authStore'
+import { useUIStore } from '../../store/uiStore'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const STATUS_CONFIG = {
     pending:   { label: 'În Așteptare',  icon: Clock,        cls: 'bg-amber-100 text-amber-700' },
@@ -16,6 +18,9 @@ const STATUS_CONFIG = {
 export default function EmployeeMaterialRequests() {
     const navigate = useNavigate()
     const { user } = useAuthStore()
+    const { showToast } = useUIStore()
+    const [rejectModalReqId, setRejectModalReqId] = useState(null)
+    const [rejectReason, setRejectReason] = useState('')
     const [requests, setRequests] = useState([])
     const [inventory, setInventory] = useState([])
     const [sites, setSites] = useState([])
@@ -62,7 +67,7 @@ export default function EmployeeMaterialRequests() {
             const [reqRes, invRes, sitesRes] = await Promise.all([
                 api.get('/user/material-requests'),
                 api.get('/user/warehouse/inventory').catch(() => ({ data: [] })),
-                api.get('/sites').catch(() => ({ data: [] }))
+                api.get('/sites/').catch(() => ({ data: [] }))
             ])
             setRequests(reqRes.data)
             setInventory(invRes.data)
@@ -137,7 +142,7 @@ export default function EmployeeMaterialRequests() {
 
         setSubmitting(true)
         try {
-            await api.post('/user/material-requests', { 
+            await api.post('/user/material-requests/', { 
                 items_text: finalItemsText, 
                 items_json: JSON.stringify(itemsJsonArray),
                 site_id: selectedSiteId || null,
@@ -151,8 +156,9 @@ export default function EmployeeMaterialRequests() {
             setSuccessMsg('Necesarul a fost trimis cu succes!')
             setTimeout(() => setSuccessMsg(''), 4000)
             fetchData()
-        } catch { /* silent */ }
-        finally { setSubmitting(false) }
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Eroare la trimiterea cererii.', 'error')
+        } finally { setSubmitting(false) }
     }
 
     const handleRequestSiteItem = (item) => {
@@ -174,7 +180,7 @@ export default function EmployeeMaterialRequests() {
             setTimeout(() => setSuccessMsg(''), 4000)
             fetchData()
         } catch {
-            alert('A apărut o eroare la confirmare.')
+            showToast('A apărut o eroare la confirmare.', 'error')
         }
     }
 
@@ -302,16 +308,17 @@ export default function EmployeeMaterialRequests() {
 
                             <div className="p-5 space-y-4 bg-slate-50/50">
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Șantier Destinație (Dacă nu ești pontat)</label>
-                                    <select
-                                        value={selectedSiteId} onChange={e => setSelectedSiteId(e.target.value)}
-                                        className="w-full px-4 h-11 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 bg-white text-slate-900 outline-none transition-all shadow-sm"
-                                    >
-                                        <option value="">(Șantierul curent automat)</option>
-                                        {sites.map(s => (
-                                            <option key={s.id} value={s.id}>{s.name}</option>
-                                        ))}
-                                    </select>
+                                    <label htmlFor="emp-mat-site-select" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Șantier Destinație (Dacă nu ești pontat)</label>
+                                    <SearchableSelect
+                                        id="emp-mat-site-select"
+                                        hideSearch={false}
+                                        value={selectedSiteId}
+                                        onChange={setSelectedSiteId}
+                                        placeholder="(Șantierul curent automat)"
+                                        emptyLabel="(Șantierul curent automat)"
+                                        searchPlaceholder="Caută șantier..."
+                                        options={sites.map(s => ({ value: s.id, label: s.name }))}
+                                    />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Alte Materiale (Opțional)</label>
@@ -349,37 +356,71 @@ export default function EmployeeMaterialRequests() {
                 {/* List */}
                 {!showForm && (
                     <>
-                        {unconfirmedReq && (
-                            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-                                <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-                                    <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                        {unconfirmedReq && !rejectModalReqId && (
+                            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain">
+                                <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] p-6 w-full max-w-sm">
+                                    <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4">
                                         <PackageSearch className="w-8 h-8" />
                                     </div>
-                                    <h2 className="text-xl font-black text-slate-800 text-center mb-2">Semnează Primirea</h2>
-                                    <p className="text-sm text-slate-500 text-center mb-6">
+                                    <h2 className="text-xl font-black text-[var(--ui-label)] text-center mb-2">Semnează Primirea</h2>
+                                    <p className="text-sm text-[var(--ui-label-secondary)] text-center mb-6">
                                         Administratorul a predat următoarea solicitare către șantier. Te rugăm să confirmi că ai intrat în posesia ei.
                                     </p>
-                                    <div className="bg-slate-50 p-4 rounded-2xl mb-6">
-                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Materiale Vizate</p>
-                                        <p className="text-sm font-medium text-slate-800 whitespace-pre-wrap">{unconfirmedReq.items_text}</p>
+                                    <div className="bg-[var(--ui-surface-subtle)] p-4 rounded-2xl mb-6">
+                                        <p className="text-xs font-bold text-[var(--ui-label-secondary)] uppercase tracking-wider mb-2">Materiale Vizate</p>
+                                        <p className="text-sm font-medium text-[var(--ui-label)] whitespace-pre-wrap">{unconfirmedReq.items_text}</p>
                                     </div>
                                     <div className="space-y-3">
                                         <button 
+                                            type="button"
                                             onClick={() => handleConfirm(unconfirmedReq.id, 'confirm')}
                                             className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-lg shadow-emerald-500/30 transition-all active:scale-[0.98]"
                                         >
                                             Confirm Primirea
                                         </button>
                                         <button 
+                                            type="button"
                                             onClick={() => {
-                                                const reason = prompt('Motivul refuzului (opțional, ex. lipsă produse):');
-                                                if (reason !== null) {
-                                                    handleConfirm(unconfirmedReq.id, 'reject', reason);
-                                                }
+                                                setRejectReason('');
+                                                setRejectModalReqId(unconfirmedReq.id);
                                             }}
-                                            className="w-full py-3.5 bg-white border-2 border-slate-200 text-slate-600 font-bold rounded-2xl hover:bg-slate-50 transition-all active:scale-[0.98]"
+                                            className="w-full py-3.5 ui-btn-secondary font-bold rounded-2xl transition-all active:scale-[0.98]"
                                         >
                                             Refuz (Nu am primit)
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        {rejectModalReqId && (
+                            <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain" onClick={() => setRejectModalReqId(null)}>
+                                <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] p-6 w-full max-w-sm space-y-4" onClick={e => e.stopPropagation()}>
+                                    <div>
+                                        <h3 className="text-lg font-black text-[var(--ui-label)] mb-1">Motivul Refuzului</h3>
+                                        <p className="text-sm text-[var(--ui-label-secondary)]">Opțional — descrie ce lipsea sau de ce refuzi livrarea.</p>
+                                    </div>
+                                    <textarea
+                                        value={rejectReason}
+                                        onChange={e => setRejectReason(e.target.value)}
+                                        placeholder="Ex: lipsă produse..."
+                                        rows={3}
+                                        autoFocus
+                                        className="w-full p-3 rounded-xl border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-sm text-[var(--ui-label)] outline-none resize-none"
+                                    />
+                                    <div className="flex gap-3">
+                                        <button type="button" onClick={() => setRejectModalReqId(null)} className="flex-1 ui-btn-secondary">
+                                            Înapoi
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const targetId = rejectModalReqId;
+                                                setRejectModalReqId(null);
+                                                handleConfirm(targetId, 'reject', rejectReason);
+                                            }}
+                                            className="flex-1 h-11 rounded-full text-sm font-bold text-white bg-red-600 hover:bg-red-700 transition-colors shadow-sm"
+                                        >
+                                            Trimite Refuz
                                         </button>
                                     </div>
                                 </div>

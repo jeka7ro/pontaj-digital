@@ -1,12 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../../lib/api'
 import { useTranslation } from 'react-i18next'
+import { useUIStore } from '../../store/uiStore'
+import { resolveMediaUrl } from '../../lib/media'
 import { Users, Coffee, Clock, CheckCircle, Building2, RefreshCw, MapPin, ChevronDown, ChevronUp, Camera, X, Image, Loader2, Trash2 } from 'lucide-react'
 
-const API_BASE = import.meta.env.VITE_API_URL || ''
+const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || ''
 
 export default function SiteManagerPanel() {
     const { t } = useTranslation()
+    const { showToast, showDialog } = useUIStore()
     const [teams, setTeams] = useState([])
     const [teamStatuses, setTeamStatuses] = useState({})
     const [loading, setLoading] = useState(true)
@@ -155,7 +158,7 @@ export default function SiteManagerPanel() {
 
         const siteId = getSiteIdForUpload()
         if (!siteId) {
-            alert(t('errors.no_site_found'))
+            showToast(t('errors.no_site_found'), 'error')
             return
         }
 
@@ -170,25 +173,35 @@ export default function SiteManagerPanel() {
                 headers: { 'Content-Type': 'multipart/form-data' }
             })
             setPhotoDescription('')
+            showToast('Poză încărcată cu succes', 'success')
             await fetchPhotos()
         } catch (err) {
             console.error('Upload error:', err)
             const detail = err.response?.data?.detail || err.message || t('errors.unknown_error')
-            alert(`${t('errors.upload_error')}: ${detail}`)
+            showToast(`${t('errors.upload_error')}: ${detail}`, 'error')
         } finally {
             setUploading(false)
             if (fileInputRef.current) fileInputRef.current.value = ''
         }
     }
 
-    const handleDeletePhoto = async (photoId) => {
-        if (!confirm(t('common.delete_confirm'))) return
-        try {
-            await api.delete(`/site-photos/${photoId}`)
-            fetchPhotos()
-        } catch (e) {
-            console.error('Delete error:', e)
-        }
+    const handleDeletePhoto = (photoId) => {
+        showDialog({
+            title: 'Ștergere fotografie',
+            message: t('common.delete_confirm'),
+            type: 'danger',
+            confirmText: t('common.delete'),
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/site-photos/${photoId}`)
+                    showToast('Fotografie ștearsă', 'success')
+                    fetchPhotos()
+                } catch (e) {
+                    console.error('Delete error:', e)
+                    showToast('Eroare la ștergerea fotografiei.', 'error')
+                }
+            }
+        })
     }
 
     const toggleTeam = (teamId) => {
@@ -368,7 +381,7 @@ export default function SiteManagerPanel() {
                 <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={() => setShowPhotoModal(false)}>
                     <div className="relative max-w-lg w-full" onClick={e => e.stopPropagation()}>
                         <img
-                            src={selectedPhoto.photo_path?.startsWith('http') ? selectedPhoto.photo_path : `${API_BASE}${selectedPhoto.photo_path}`}
+                            src={resolveMediaUrl(selectedPhoto.photo_path)}
                             alt={selectedPhoto.description || t('timesheets.site_photo')}
                             className="w-full rounded-2xl"
                         />

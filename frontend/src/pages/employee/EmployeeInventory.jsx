@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
+import { useUIStore } from '../../store/uiStore'
 import { ChevronLeft, Wrench, Package, Flame, CheckCircle, Loader2, Minus, PackageSearch, RotateCcw, AlertTriangle, X } from 'lucide-react'
 
 // ─── Generic Modal Shell ─────────────────────────────────────────────────────
 function Modal({ onClose, children }) {
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}>
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain" onClick={onClose}>
             <div
-                className="bg-white rounded-3xl w-full max-w-sm shadow-2xl p-6 space-y-4"
+                role="dialog"
+                aria-modal="true"
+                className="ui-sheet rounded-[22px] w-full max-w-sm p-6 space-y-4"
                 onClick={e => e.stopPropagation()}
             >
                 {children}
@@ -19,6 +22,7 @@ function Modal({ onClose, children }) {
 
 export default function EmployeeInventory() {
     const navigate = useNavigate()
+    const { showToast } = useUIStore()
     const [inventory, setInventory] = useState([])
     const [requests, setRequests] = useState([])
     const [loading, setLoading] = useState(true)
@@ -68,9 +72,11 @@ export default function EmployeeInventory() {
 
     const fetchSilent = async () => {
         try {
-            const reqRes = await api.get('/user/material-requests')
+            const reqRes = await api.get('/user/material-requests/')
             setRequests(reqRes.data)
-        } catch {}
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Eroare la confirmare.', 'error')
+        }
     }
 
     const flash = (msg) => { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 5000) }
@@ -80,7 +86,9 @@ export default function EmployeeInventory() {
             await api.put(`/user/material-requests/${id}/confirm`, { action, reason })
             flash(action === 'confirm' ? 'Preluare semnată cu succes!' : 'Refuz trimis adminului.')
             fetchData(); fetchSilent()
-        } catch {}
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Eroare la confirmare.', 'error')
+        }
     }
 
     // ── Return tool (unique, full return) ────────────────────────────────────
@@ -140,7 +148,10 @@ export default function EmployeeInventory() {
             flash(`Ai raportat consumul pentru ${consumeItem.name}`)
             setShowConsumeForm(false)
             fetchData()
-        } catch (error) { console.error(error) }
+        } catch (error) {
+            console.error(error)
+            showToast(error.response?.data?.detail || 'Eroare la raportarea consumului.', 'error')
+        }
         finally { setSubmitting(false) }
     }
 
@@ -173,18 +184,18 @@ export default function EmployeeInventory() {
 
                 {/* ── Confirm Delivery Modal ─────────────────────────────── */}
                 {unconfirmedReq && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-                        <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl">
-                            <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain">
+                        <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] p-6 w-full max-w-sm">
+                            <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4">
                                 <PackageSearch className="w-8 h-8" />
                             </div>
-                            <h2 className="text-xl font-black text-slate-800 text-center mb-2">Semnează Primirea</h2>
-                            <p className="text-sm text-slate-500 text-center mb-6">
+                            <h2 className="text-xl font-black text-[var(--ui-label)] text-center mb-2">Semnează Primirea</h2>
+                            <p className="text-sm text-[var(--ui-label-secondary)] text-center mb-6">
                                 Administratorul a predat următoarea solicitare. Confirmă că ai intrat în posesia ei.
                             </p>
-                            <div className="bg-slate-50 p-4 rounded-2xl mb-6">
-                                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Materiale Vizate</p>
-                                <p className="text-sm font-medium text-slate-800 whitespace-pre-wrap">{unconfirmedReq.items_text}</p>
+                            <div className="bg-[var(--ui-surface-subtle)] p-4 rounded-2xl mb-6">
+                                <p className="text-xs font-bold text-[var(--ui-label-secondary)] uppercase tracking-wider mb-2">Materiale Vizate</p>
+                                <p className="text-sm font-medium text-[var(--ui-label)] whitespace-pre-wrap">{unconfirmedReq.items_text}</p>
                             </div>
                             <div className="space-y-3">
                                 <button

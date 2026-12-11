@@ -39,7 +39,7 @@ export default function EmployeesManagement() {
     const navigate = useNavigate()
     const { id } = useParams()
     const { t } = useTranslation()
-    const { showDialog, showToast, openDialog } = useUIStore()
+    const { showDialog, showToast } = useUIStore()
     const [users, setUsers] = useState([])
     const [totalUsers, setTotalUsers] = useState(0)
     const [loading, setLoading] = useState(true)
@@ -527,7 +527,7 @@ export default function EmployeesManagement() {
             link.remove()
             window.URL.revokeObjectURL(url)
         } catch (error) {
-            openDialog({ type: 'danger', title: t('common.export_error'), message: t('common.error_message') + (error.response?.data?.detail || error.message), confirmText: 'OK', cancelText: null })
+            showDialog({ type: 'danger', title: t('common.export_error'), message: t('common.error_message') + (error.response?.data?.detail || error.message), confirmText: 'OK', cancelText: null })
         }
     }
 
@@ -544,13 +544,13 @@ export default function EmployeesManagement() {
             const result = resp.data
             let msg = `${result.message}`
             if (result.errors?.length) {
-                msg += `\n\n${t('common.errors')}:\n${result.errors.join('\n')}`
+                msg += `\n\n${t('common.errors_list')}:\n${result.errors.join('\n')}`
             }
-            openDialog({ type: 'info', title: t('common.import_finished'), message: msg, confirmText: 'OK', cancelText: null })
+            showDialog({ type: 'info', title: t('common.import_finished'), message: msg, confirmText: 'OK', cancelText: null })
             fetchUsers()
             fetchStats()
         } catch (error) {
-            openDialog({ type: 'danger', title: t('common.import_error'), message: t('common.error_message') + (error.response?.data?.detail || error.message), confirmText: 'OK', cancelText: null })
+            showDialog({ type: 'danger', title: t('common.import_error'), message: t('common.error_message') + (error.response?.data?.detail || error.message), confirmText: 'OK', cancelText: null })
         } finally {
             setImporting(false)
             if (importInputRef.current) importInputRef.current.value = ''
@@ -566,8 +566,8 @@ export default function EmployeesManagement() {
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden rounded-3xl">
                 {!id && !detailUser && (
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700/50">
-                    <div className="relative group flex items-center w-full sm:w-auto">
+                <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-slate-700/50">
+                    <div className="relative group flex items-center w-full lg:flex-1 lg:min-w-[150px] lg:max-w-[260px]">
                             <div className="absolute left-3.5 text-slate-400 group-focus-within:text-blue-500 transition-colors">
                                 <Search className="w-4 h-4" />
                             </div>
@@ -576,7 +576,7 @@ export default function EmployeesManagement() {
                                 value={search}
                                 onChange={(e) => { setSearch(e.target.value); setCurrentPage(PAGE_ID, 1) }}
                                 placeholder={t('users.search_placeholder')}
-                                className="w-full sm:w-64 md:w-80 h-10 pl-10 pr-[72px] bg-slate-50 dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-full focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                                className="w-full h-10 pl-10 pr-[72px] bg-slate-50 dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-full focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
                             />
                             {search && (
                                 <div className="absolute right-1.5 flex items-center gap-1 bg-blue-600 px-2 py-1 rounded-full shadow-sm">
@@ -592,31 +592,34 @@ export default function EmployeesManagement() {
                                 </div>
                             )}
                         </div>
-                    <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+                    <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 w-full lg:w-auto justify-end shrink-0">
                         {!id && !detailUser && (
                             <>
-                                <select
+                                <SearchableSelect
+                                    autoWidth
+                                    hideSearch
+                                    showEmptyOption={false}
+                                    allowClear={false}
                                     value={statusFilter}
-                                    onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(PAGE_ID, 1) }}
-                                    className="h-10 pl-4 pr-8 text-sm rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
-                                    style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundPosition: 'right 0.75rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1em 1em' }}
-                                >
-                                    <option value="true">{t('users.active_tab')}</option>
-                                    <option value="false">{t('users.archive_tab')}</option>
-                                    <option value="">{t('common.all') || 'Toate'}</option>
-                                </select>
+                                    onChange={(val) => { setStatusFilter(val); setCurrentPage(PAGE_ID, 1) }}
+                                    triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                    options={[
+                                        { value: 'true', label: t('users.active_tab') },
+                                        { value: 'false', label: t('users.archive_tab') },
+                                        { value: '', label: t('common.all') || 'Toate' },
+                                    ]}
+                                />
 
-                                <div className="w-44 shrink-0">
-                                    <SearchableSelect
-                                        value={roleFilter}
-                                        onChange={(val) => { setRoleFilter(val); setCurrentPage(PAGE_ID, 1) }}
-                                        placeholder="Toate Rolurile"
-                                        emptyLabel="Toate Rolurile"
-                                        searchPlaceholder="Caută rol..."
-                                        triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
-                                        options={roles.map(role => ({ value: role.id, label: role.name }))}
-                                    />
-                                </div>
+                                <SearchableSelect
+                                    autoWidth
+                                    hideSearch
+                                    value={roleFilter}
+                                    onChange={(val) => { setRoleFilter(val); setCurrentPage(PAGE_ID, 1) }}
+                                    placeholder="Toate Rolurile"
+                                    emptyLabel="Toate Rolurile"
+                                    triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                    options={roles.map(role => ({ value: role.id, label: role.name }))}
+                                />
 
                                 <ViewToggle
                                     viewMode={preferences.viewMode}
@@ -630,7 +633,7 @@ export default function EmployeesManagement() {
                         
                         <button 
                             onClick={handleExportExcel} 
-                            className="flex items-center gap-1.5 px-5 h-10 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap"
+                            className="flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap shrink-0"
                             title="Exportă"
                         >
                             <FileSpreadsheet className="w-4 h-4" />
@@ -638,7 +641,7 @@ export default function EmployeesManagement() {
                         </button>
 
                         {!id && !detailUser && selectedUserIds.length > 0 && (
-                            <button onClick={handleBulkDelete} className="flex items-center gap-1.5 px-5 h-10 rounded-full bg-red-500 hover:bg-red-600 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap">
+                            <button onClick={handleBulkDelete} className="flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-red-500 hover:bg-red-600 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap shrink-0">
                                 <Trash2 className="w-4 h-4" /> <span className="hidden sm:inline">{t('common.delete')} ({selectedUserIds.length})</span>
                             </button>
                         )}
@@ -646,7 +649,7 @@ export default function EmployeesManagement() {
                         {!id && !detailUser && (
                             <button 
                                 onClick={handleAddUser} 
-                                className="flex items-center gap-1.5 px-5 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap"
+                                className="flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap shrink-0"
                             >
                                 <Plus className="w-4 h-4" /> {t('common.add')}
                             </button>
@@ -706,7 +709,7 @@ export default function EmployeesManagement() {
                                 <div className="relative group cursor-pointer" onClick={() => document.getElementById('avatar-upload-input')?.click()}>
                                     {editingUser?.avatar_path ? (
                                         <img
-                                            src={`${API_BASE}${editingUser.avatar_path}`}
+                                            src={editingUser.avatar_path?.startsWith('http') ? editingUser.avatar_path : `${API_BASE}${editingUser.avatar_path}`}
                                             style={{ objectPosition: 'top' }}
                                             alt=""
                                             className="w-10 h-12 rounded-2xl object-cover object-[center_20%] ring-2 ring-slate-200 shrink-0"
@@ -766,7 +769,7 @@ export default function EmployeesManagement() {
                                         />
                                         {idCardPreview ? (
                                             <div className="relative">
-                                                <img src={idCardPreview} alt="CI Preview" className="w-full h-40 object-contain rounded-full border border-slate-200 bg-white" />
+                                                <img src={idCardPreview} alt="CI Preview" className="w-full h-40 object-contain rounded-2xl border border-[var(--ui-separator)] bg-[var(--ui-surface-subtle)]" />
                                                 <button
                                                     onClick={() => { setIdCardFile(null); setIdCardPreview(null) }}
                                                     className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
@@ -1034,8 +1037,8 @@ export default function EmployeesManagement() {
                                                             fd.append('file', file)
                                                             const resp = await api.post(`/admin/users/${editingUser.id}/upload-contract`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
                                                             setEditingUser({ ...editingUser, contract_path: resp.data.contract_path })
-                                                            openDialog({ type: 'info', title: 'Succes', message: 'Contract încărcat cu succes!', confirmText: 'OK', cancelText: null })
-                                                        } catch (err) { openDialog({ type: 'danger', title: 'Eroare', message: 'Eroare: ' + (err.response?.data?.detail || err.message), confirmText: 'OK', cancelText: null }) }
+                                                            showDialog({ type: 'info', title: 'Succes', message: 'Contract încărcat cu succes!', confirmText: 'OK', cancelText: null })
+                                                        } catch (err) { showDialog({ type: 'danger', title: 'Eroare', message: 'Eroare: ' + (err.response?.data?.detail || err.message), confirmText: 'OK', cancelText: null }) }
                                                         finally { setUploadingContract(false); if (contractInputRef.current) contractInputRef.current.value = '' }
                                                     }} className="hidden" />
                                                     <button
@@ -1058,8 +1061,8 @@ export default function EmployeesManagement() {
                                                             fd.append('file', file)
                                                             const resp = await api.post(`/admin/users/${editingUser.id}/upload-contract`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
                                                             setEditingUser({ ...editingUser, contract_path: resp.data.contract_path })
-                                                            openDialog({ type: 'info', title: 'Succes', message: 'Contract încărcat cu succes!', confirmText: 'OK', cancelText: null })
-                                                        } catch (err) { openDialog({ type: 'danger', title: 'Eroare', message: 'Eroare: ' + (err.response?.data?.detail || err.message), confirmText: 'OK', cancelText: null }) }
+                                                            showDialog({ type: 'info', title: 'Succes', message: 'Contract încărcat cu succes!', confirmText: 'OK', cancelText: null })
+                                                        } catch (err) { showDialog({ type: 'danger', title: 'Eroare', message: 'Eroare: ' + (err.response?.data?.detail || err.message), confirmText: 'OK', cancelText: null }) }
                                                         finally { setUploadingContract(false); if (contractInputRef.current) contractInputRef.current.value = '' }
                                                     }} className="hidden" />
                                                     <button
@@ -1102,36 +1105,37 @@ export default function EmployeesManagement() {
 
             {/* =================== RESET PIN MODAL =================== */}
             {showPinModal && (
-                <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full" onClick={e => e.stopPropagation()}>
-                        <div className="p-6 border-b border-slate-200 flex items-center justify-between">
-                            <h2 className="text-xl font-bold text-slate-900">Resetare PIN</h2>
-                            <button onClick={() => setShowPinModal(false)} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
-                                <X className="w-5 h-5 text-slate-600" />
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4" onClick={() => setShowPinModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] max-w-md w-full overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-6 flex items-center justify-between">
+                            <h2 className="text-xl font-bold text-slate-900 dark:text-white">Resetare PIN</h2>
+                            <button type="button" onClick={() => setShowPinModal(false)} aria-label="Închide" className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors">
+                                <X className="w-5 h-5 text-slate-500 dark:text-slate-300" aria-hidden="true" />
                             </button>
                         </div>
                         <div className="p-6">
-                            <label className="block text-sm font-semibold text-slate-700 mb-2">PIN Nou (4-6 cifre)</label>
+                            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">PIN Nou (4-6 cifre)</label>
                             <input
                                 type="password"
                                 value={newPin}
                                 onChange={e => setNewPin(e.target.value)}
-                                className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm text-center text-2xl tracking-widest"
+                                className="w-full px-4 h-11 rounded-full border border-[var(--ui-separator-strong)] focus:ring-2 focus:ring-[var(--tenant-accent-soft)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all text-center text-2xl tracking-widest"
                                 placeholder="••••"
                                 maxLength={6}
                                 autoFocus
                             />
                         </div>
-                        <div className="p-6 border-t border-slate-200 flex items-center justify-end gap-3">
-                            <button onClick={() => setShowPinModal(false)} className="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold transition-colors">
+                        <div className="p-6 border-t border-[var(--ui-separator)] flex items-center justify-end gap-3">
+                            <button type="button" onClick={() => setShowPinModal(false)} className="ui-btn-secondary h-10 px-5">
                                 Anulează
                             </button>
                             <button
+                                type="button"
                                 onClick={handleSavePin}
                                 disabled={saving || newPin.length < 4}
-                                className="px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-xl font-semibold hover:from-blue-600 hover:to-indigo-700 transition-all shadow-lg flex items-center gap-2 disabled:opacity-50"
+                                className="ui-btn-primary h-10 px-5 disabled:opacity-50"
                             >
-                                {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Key className="w-5 h-5" />}
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Key className="w-4 h-4" aria-hidden="true" />}
                                 Resetează PIN
                             </button>
                         </div>
@@ -1159,21 +1163,22 @@ export default function EmployeesManagement() {
 
             {/* =================== ASSIGN SITE MODAL =================== */}
             {showAssignSiteModal && (
-                <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full" onClick={e => e.stopPropagation()}>
-                        <div className="p-6 border-b border-slate-200 flex items-center justify-between">
-                            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                                <MapPin className="w-5 h-5 text-orange-500" />
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4" onClick={() => setShowAssignSiteModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] max-w-md w-full overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-6 flex items-center justify-between">
+                            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <MapPin className="w-5 h-5 text-orange-500" aria-hidden="true" />
                                 Atașează Șantier
                             </h2>
-                            <button onClick={() => setShowAssignSiteModal(false)} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
-                                <X className="w-5 h-5 text-slate-600" />
+                            <button type="button" onClick={() => setShowAssignSiteModal(false)} aria-label="Închide" className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors">
+                                <X className="w-5 h-5 text-slate-500 dark:text-slate-300" aria-hidden="true" />
                             </button>
                         </div>
                         <div className="p-6">
                             <label htmlFor="emp-assign-site" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Selectează Șantierul</label>
                             <SearchableSelect
                                 id="emp-assign-site"
+                                hideSearch={false}
                                 value={assignSiteId}
                                 onChange={setAssignSiteId}
                                 placeholder="Niciun șantier (Anulează atașarea)"
@@ -1182,20 +1187,21 @@ export default function EmployeesManagement() {
                                 triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
                                 options={sites.map(site => ({ value: site.id, label: site.name }))}
                             />
-                            <p className="mt-3 text-xs text-slate-500">
+                            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
                                 Angajatul va fi transferat direct pe acest șantier, ocolind necesitatea asocierii într-o Echipă dedicată.
                             </p>
                         </div>
-                        <div className="p-6 border-t border-slate-200 flex items-center justify-end gap-3">
-                            <button onClick={() => setShowAssignSiteModal(false)} className="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold transition-colors">
+                        <div className="p-6 border-t border-[var(--ui-separator)] flex items-center justify-end gap-3">
+                            <button type="button" onClick={() => setShowAssignSiteModal(false)} className="ui-btn-secondary h-10 px-5">
                                 Anulează
                             </button>
                             <button
+                                type="button"
                                 onClick={handleSaveSiteAssignment}
                                 disabled={assigningSite}
-                                className="px-6 py-3 bg-gradient-to-r from-orange-500 to-amber-600 text-white rounded-xl font-semibold hover:from-orange-600 hover:to-amber-700 transition-all shadow-lg flex items-center gap-2 disabled:opacity-50"
+                                className="ui-btn-primary h-10 px-5 disabled:opacity-50"
                             >
-                                {assigningSite ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+                                {assigningSite ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Save className="w-4 h-4" aria-hidden="true" />}
                                 Salvează
                             </button>
                         </div>
@@ -1205,40 +1211,40 @@ export default function EmployeesManagement() {
 
             {/* =================== DELETE / ARCHIVE MODAL =================== */}
             {deleteModalData && (
-                <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" onClick={() => setDeleteModalData(null)}>
-                    <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl" onClick={e => e.stopPropagation()}>
-                        <div className="p-6 border-b border-slate-200">
-                            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-3">
-                                <Trash2 className="w-6 h-6 text-red-500" />
+                <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4" onClick={() => setDeleteModalData(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] max-w-lg w-full overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-6">
+                            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+                                <Trash2 className="w-6 h-6 text-red-500" aria-hidden="true" />
                                 Ștergere Angajat: {deleteModalData.last_name} {deleteModalData.first_name}
                             </h2>
                         </div>
                         <div className="p-6 space-y-4">
-                            <p className="text-slate-600">
+                            <p className="text-slate-600 dark:text-slate-300">
                                 Ai ales să elimini acest angajat din lista curentă. Te rugăm să alegi cum dorești să fie procesat:
                             </p>
                             
-                            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 cursor-pointer hover:bg-blue-100 transition-colors" onClick={() => executeDelete(false)}>
-                                <h3 className="font-bold text-blue-900 flex items-center gap-2 mb-1">
-                                    <UserX className="w-5 h-5 text-blue-700" />
+                            <div className="bg-blue-50 dark:bg-white/[0.04] border border-blue-200 dark:border-white/[0.12] rounded-2xl p-4 cursor-pointer hover:bg-blue-100 dark:hover:bg-white/[0.08] transition-colors" onClick={() => executeDelete(false)}>
+                                <h3 className="font-bold text-blue-900 dark:text-white flex items-center gap-2 mb-1">
+                                    <UserX className="w-5 h-5 text-blue-700 dark:text-blue-400" aria-hidden="true" />
                                     Mută în Arhivă (Recomandat)
                                 </h3>
-                                <p className="text-sm text-blue-800/80">
-                                    Păstrează tot istoricul și rapoartele de pontaj. Angajatul nu va mai avea acces, dar informațiile lui rămân în arhivă pentru statiscă.
+                                <p className="text-sm text-blue-800/80 dark:text-slate-400">
+                                    Păstrează tot istoricul și rapoartele de pontaj. Angajatul nu va mai avea acces, dar informațiile lui rămân în arhivă pentru statistică.
                                 </p>
                             </div>
 
-                            <div className="bg-red-50 border border-red-200 rounded-xl p-4 cursor-pointer hover:bg-red-100 transition-colors" onClick={() => executeDelete(true)}>
-                                <h3 className="font-bold text-red-900 flex items-center gap-2 mb-1">
-                                    <Trash2 className="w-5 h-5 text-red-700" />
+                            <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-2xl p-4 cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors" onClick={() => executeDelete(true)}>
+                                <h3 className="font-bold text-red-900 dark:text-red-300 flex items-center gap-2 mb-1">
+                                    <Trash2 className="w-5 h-5 text-red-700 dark:text-red-400" aria-hidden="true" />
                                     Șterge Definitiv
                                 </h3>
-                                <p className="text-sm text-red-800/80">
+                                <p className="text-sm text-red-800/80 dark:text-red-300/80">
                                     <strong>Atenție!</strong> Toate pontajele și rapoartele asociate acestui angajat vor fi distruse. Folosește această opțiune doar dacă angajatul a fost creat dintr-o greșeală.
                                 </p>
                             </div>
                         </div>
-                        <div className="p-4 border-t border-slate-200 flex justify-end">
+                        <div className="p-4 border-t border-[var(--ui-separator)] flex justify-end">
                             <button onClick={() => setDeleteModalData(null)} className="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold transition-colors">
                                 Anulează
                             </button>
@@ -1292,7 +1298,7 @@ function UsersTable({ users, onToggleActive, onDelete, onEdit, onResetPin, onVie
                             <td className="px-4 py-3">
                                 <div className="flex items-center gap-3">
                                     {user.avatar_path ? (
-                                        <img src={`${apiBase}${user.avatar_path}`} alt="" className="w-9 h-11 rounded-2xl object-cover object-[center_20%] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 relative z-0 hover:z-50 transition-transform duration-200 hover:scale-[1.8] hover:shadow-2xl" onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }} />
+                                        <img src={user.avatar_path?.startsWith('http') ? user.avatar_path : `${apiBase}${user.avatar_path}`} alt="" className="w-9 h-11 rounded-2xl object-cover object-[center_20%] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 relative z-0 hover:z-50 transition-transform duration-200 hover:scale-[1.8] hover:shadow-2xl" onError={(e) => { e.target.style.display = 'none'; e.target.nextElementSibling.style.display = 'flex' }} />
                                     ) : null}
                                     <div className={`w-9 h-11 rounded-2xl bg-blue-100 dark:bg-blue-900/30 items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-xs ring-1 ring-blue-200 dark:ring-blue-800 shrink-0 ${user.avatar_path ? 'hidden' : 'flex'}`}>
                                         {(user.last_name?.charAt(0) || '') + (user.first_name?.charAt(0) || '')}
@@ -1397,7 +1403,7 @@ function UsersGrid({ users, onToggleActive, onDelete, onEdit, onResetPin, onView
                             {/* Avatar */}
                             {user.avatar_path ? (
                                 <img
-                                    src={`${apiBase}${user.avatar_path}`}
+                                    src={user.avatar_path?.startsWith('http') ? user.avatar_path : `${apiBase}${user.avatar_path}`}
                                     style={{ objectPosition: 'top' }}
                                     alt=""
                                     className="w-12 h-16 rounded-2xl object-cover object-[center_20%] ring-2 ring-white shadow-lg shrink-0 relative z-0 hover:z-50 transition-transform duration-200 hover:scale-[1.8] hover:shadow-2xl"
@@ -1421,7 +1427,7 @@ function UsersGrid({ users, onToggleActive, onDelete, onEdit, onResetPin, onView
                                 {t('common.active')}
                             </span>
                         ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-50 text-slate-500 border border-slate-200">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/[0.12]">
                                 <div className="w-1.5 h-1.5 bg-slate-400 rounded-full"></div>
                                 {t('common.inactive')}
                             </span>
@@ -1433,24 +1439,24 @@ function UsersGrid({ users, onToggleActive, onDelete, onEdit, onResetPin, onView
                             {user.role_name}
                         </span>
                         {user.email && (
-                            <div className="flex items-center gap-2 text-sm text-slate-600">
-                                <Mail className="w-4 h-4 text-slate-400" />
+                            <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                                <Mail className="w-4 h-4 text-slate-400 shrink-0" />
                                 <span className="truncate">{user.email}</span>
                             </div>
                         )}
                         {user.phone && (
-                            <div className="flex items-center gap-2 text-sm text-slate-600">
-                                <Phone className="w-4 h-4 text-slate-400" />
+                            <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                                <Phone className="w-4 h-4 text-slate-400 shrink-0" />
                                 {user.phone}
                             </div>
                         )}
                     </div>
 
-                    <div className="flex items-center gap-1 pt-4 border-t border-slate-100" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center gap-1 pt-4 border-t border-[var(--ui-separator)]" onClick={e => e.stopPropagation()}>
                         <button type="button" aria-label="Vizualizează" onClick={() => onView(user)} className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors" title="Vizualizează">
                             <Eye className="w-4 h-4 tenant-text" aria-hidden="true" />
                         </button>
-                        <button type="button" onClick={() => onToggleActive(user.id, user.is_active)} className="flex-1 px-3 py-2 bg-slate-50 hover:bg-slate-100 rounded-full text-sm font-medium transition-colors border border-slate-200">
+                        <button type="button" onClick={() => onToggleActive(user.id, user.is_active)} className="flex-1 px-3 py-2 bg-[var(--ui-surface-subtle)] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 rounded-full text-sm font-medium transition-colors border border-[var(--ui-separator)]">
                             {user.is_active ? t('users.deactivate') : t('users.activate')}
                         </button>
                         <button type="button" aria-label="Resetează PIN" onClick={() => onResetPin(user.id)} className="p-2 hover:bg-violet-100 rounded-full transition-colors" title="Resetează PIN">

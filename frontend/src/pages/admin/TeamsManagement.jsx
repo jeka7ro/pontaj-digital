@@ -12,7 +12,7 @@ import {
 export default function TeamsManagement() {
     const { t } = useTranslation()
     const { token } = useAdminStore()
-    const { openDialog } = useUIStore()
+    const { showDialog } = useUIStore()
     const [teams, setTeams] = useState([])
     const [loading, setLoading] = useState(true)
     const [users, setUsers] = useState([])
@@ -134,7 +134,7 @@ export default function TeamsManagement() {
     }
 
     const handleDelete = async (teamId) => {
-        openDialog({
+        showDialog({
             type: 'danger',
             title: t('teams.delete.title'),
             message: t('teams.delete.message'),
@@ -303,6 +303,7 @@ export default function TeamsManagement() {
                                 <label htmlFor="team-leader-select" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">{t('teams.team_leader_label')} (Opțional)</label>
                                 <SearchableSelect
                                     id="team-leader-select"
+                                    hideSearch={false}
                                     value={newLeader}
                                     onChange={setNewLeader}
                                     placeholder="Fără șef alocat"
@@ -331,6 +332,7 @@ export default function TeamsManagement() {
                                 <label htmlFor="team-site-select" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Șantier (Opțional)</label>
                                 <SearchableSelect
                                     id="team-site-select"
+                                    hideSearch={false}
                                     value={newSite}
                                     onChange={setNewSite}
                                     placeholder="Fără șantier alocat"

@@ -5,6 +5,8 @@ import {
 import * as XLSX from 'xlsx'
 import api from '../../lib/api'
 import { useUIStore } from '../../store/uiStore'
+import { getTodayBerlin } from '../../lib/date'
+import { resolveMediaUrl, isPdfUrl } from '../../lib/media'
 import SearchableSelect from '../../components/SearchableSelect'
 
 const STORAGE_KEY = 'expenses_filter_pref';
@@ -93,7 +95,7 @@ export default function ExpensesManagement() {
     const [customCategories, setCustomCategories] = useState([])
     const [activeTab, setActiveTab] = useState('expenses')
     const [loading, setLoading] = useState(true)
-    const { showToast } = useUIStore()
+    const { showToast, showDialog } = useUIStore()
 
     // Pagination state
     const [page, setPage] = useState(1)
@@ -138,7 +140,7 @@ export default function ExpensesManagement() {
         category: 'Cheltuieli diverse',
         amount: '',
         currency: 'RON',
-        date: new Date().toISOString().split('T')[0],
+        date: getTodayBerlin(),
         description: '',
         document_url: '',
         showCustomCategory: false,
@@ -200,15 +202,22 @@ export default function ExpensesManagement() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    const handleDeleteCategory = async (id) => {
-        if (!confirm('Ești sigur că vrei să ștergi această categorie? Cheltuielile existente o vor păstra ca text.')) return;
-        try {
-            await api.delete(`/admin/expenses/categories/${id}`);
-            showToast('Categorie ștearsă', 'success');
-            setCustomCategories(prev => prev.filter(c => c.id !== id));
-        } catch (e) {
-            showToast('Eroare la ștergerea categoriei', 'error');
-        }
+    const handleDeleteCategory = (id) => {
+        showDialog({
+            title: 'Ștergere categorie',
+            message: 'Ești sigur că vrei să ștergi această categorie? Cheltuielile existente o vor păstra ca text.',
+            type: 'danger',
+            confirmText: 'Șterge',
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/admin/expenses/categories/${id}`);
+                    showToast('Categorie ștearsă', 'success');
+                    setCustomCategories(prev => prev.filter(c => c.id !== id));
+                } catch (e) {
+                    showToast('Eroare la ștergerea categoriei', 'error');
+                }
+            }
+        });
     }
 
     const categories = customCategories.length > 0 ? customCategories.map(c => c.name) : ['Cheltuieli diverse']
@@ -343,7 +352,7 @@ export default function ExpensesManagement() {
         setEditId(null);
         setFormData({
             site_id: '', user_id: '', category: customCategories.length > 0 ? customCategories[0].name : 'Cheltuieli diverse',
-            amount: '', currency: 'RON', date: new Date().toISOString().split('T')[0],
+            amount: '', currency: 'RON', date: getTodayBerlin(),
             description: '', document_url: '', showCustomCategory: false, status: 'achitat', partial_amount: ''
         });
         setIsUserDropdownOpen(false);
@@ -359,7 +368,7 @@ export default function ExpensesManagement() {
             category: expense.category || 'Cheltuieli diverse',
             amount: expense.amount || '',
             currency: expense.currency || 'RON',
-            date: expense.date ? expense.date.split('T')[0] : new Date().toISOString().split('T')[0],
+            date: expense.date ? expense.date.split('T')[0] : getTodayBerlin(),
             description: expense.description || '',
             document_url: expense.document_url || '',
             showCustomCategory: false,
@@ -417,7 +426,7 @@ export default function ExpensesManagement() {
 
             setFormData({
                 site_id: '', user_id: '', category: 'Cheltuieli diverse',
-                amount: '', currency: 'RON', date: new Date().toISOString().split('T')[0],
+                amount: '', currency: 'RON', date: getTodayBerlin(),
                 description: '', document_url: '', showCustomCategory: false, status: 'achitat', partial_amount: ''
             })
 
@@ -435,16 +444,23 @@ export default function ExpensesManagement() {
         }
     }
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Ești sigur că vrei să ștergi această înregistrare?')) return
-        try {
-            await api.delete(`/admin/expenses/${id}`)
-            loadExpenses()
-        } catch (e) {
-            console.error(e)
-        } finally {
-            setLoading(false)
-        }
+    const handleDelete = (id) => {
+        showDialog({
+            title: 'Ștergere cheltuială',
+            message: 'Ești sigur că vrei să ștergi această înregistrare?',
+            type: 'danger',
+            confirmText: 'Șterge',
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/admin/expenses/${id}`)
+                    showToast('Cheltuiala a fost ștearsă', 'success')
+                    loadExpenses()
+                } catch (e) {
+                    console.error(e)
+                    showToast('Eroare la ștergerea înregistrării', 'error')
+                }
+            }
+        })
     }
 
     const exportToExcel = () => {
@@ -472,7 +488,7 @@ export default function ExpensesManagement() {
             { wch: 8 }, { wch: 12 }, { wch: 20 }, { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 15 }, { wch: 15 }
         ]
 
-        XLSX.writeFile(workbook, `Cheltuieli_${new Date().toISOString().split('T')[0]}.xlsx`)
+        XLSX.writeFile(workbook, `Cheltuieli_${getTodayBerlin()}.xlsx`)
     }
 
     const filteredExpenses = expenses.filter(exp => {
@@ -554,9 +570,9 @@ export default function ExpensesManagement() {
                     {/* Main Content Area */}
                     <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
                         {/* Filters */}
-                        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-700/50 overflow-x-auto custom-scrollbar">
-                            <div className="flex items-center gap-2 lg:gap-3 w-full">
-                                <div className="relative flex-1 min-w-[100px]">
+                        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-700/50">
+                            <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 w-full">
+                                <div className="relative flex-1 min-w-[120px]">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                                     <input
                                         type="text"
@@ -566,48 +582,47 @@ export default function ExpensesManagement() {
                                         onChange={(e) => {setSearchQuery(e.target.value); setPage(1);}}
                                     />
                                 </div>
-                                <div className="flex-1 min-w-[140px]">
-                                    <SearchableSelect
-                                        value={selectedSite}
-                                        onChange={(val) => { setSelectedSite(val); setPage(1); }}
-                                        placeholder="Toate Șantierele"
-                                        emptyLabel="Toate Șantierele"
-                                        searchPlaceholder="Caută șantier..."
-                                        triggerClassName="!min-h-[40px] !py-1.5 !rounded-full !text-[13px] sm:!text-sm"
-                                        options={sites.map(s => ({ value: s.id, label: s.name }))}
-                                    />
-                                </div>
-                                <div className="flex-1 min-w-[140px]">
-                                    <SearchableSelect
-                                        value={selectedCategory}
-                                        onChange={(val) => { setSelectedCategory(val); setPage(1); }}
-                                        placeholder="Toate Categoriile"
-                                        emptyLabel="Toate Categoriile"
-                                        searchPlaceholder="Caută categorie..."
-                                        triggerClassName="!min-h-[40px] !py-1.5 !rounded-full !text-[13px] sm:!text-sm"
-                                        options={allCategories.map(c => ({ value: c, label: c }))}
-                                    />
-                                </div>
-                                <div className="relative flex-1 min-w-[100px]">
-                                    <CalendarDays className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                                    <select 
-                                        className="h-10 pl-8 pr-6 text-[13px] sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-200 appearance-none w-full text-ellipsis overflow-hidden whitespace-nowrap"
-                                        value={selectedPeriod}
-                                        onChange={(e) => {
-                                            const p = e.target.value;
-                                            setSelectedPeriod(p); 
-                                            setPage(1);
-                                        }}
-                                    >
-                                        {!periods.includes(selectedPeriod) && <option value="" disabled hidden>Perioadă...</option>}
-                                        {periods.map(p => <option key={p} value={p}>{p}</option>)}
-                                    </select>
-                                </div>
+                                <SearchableSelect
+                                    autoWidth
+                                    hideSearch={false}
+                                    value={selectedSite}
+                                    onChange={(val) => { setSelectedSite(val); setPage(1); }}
+                                    placeholder="Toate Șantierele"
+                                    emptyLabel="Toate Șantierele"
+                                    searchPlaceholder="Caută șantier..."
+                                    triggerClassName="!min-h-[40px] !py-1.5 !rounded-full !text-[13px] sm:!text-sm"
+                                    options={sites.map(s => ({ value: s.id, label: s.name }))}
+                                />
+                                <SearchableSelect
+                                    autoWidth
+                                    hideSearch={false}
+                                    value={selectedCategory}
+                                    onChange={(val) => { setSelectedCategory(val); setPage(1); }}
+                                    placeholder="Toate Categoriile"
+                                    emptyLabel="Toate Categoriile"
+                                    searchPlaceholder="Caută categorie..."
+                                    triggerClassName="!min-h-[40px] !py-1.5 !rounded-full !text-[13px] sm:!text-sm"
+                                    options={allCategories.map(c => ({ value: c, label: c }))}
+                                />
+                                <SearchableSelect
+                                    autoWidth
+                                    hideSearch
+                                    showEmptyOption={false}
+                                    allowClear={false}
+                                    value={selectedPeriod}
+                                    onChange={(p) => {
+                                        setSelectedPeriod(p);
+                                        setPage(1);
+                                    }}
+                                    placeholder="Perioadă..."
+                                    triggerClassName="!min-h-[40px] !py-1.5 !rounded-full !text-[13px] sm:!text-sm"
+                                    options={periods.map(p => ({ value: p, label: p }))}
+                                />
                                 
-                                <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full px-2 h-10 flex-[1.6] min-w-0">
+                                <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full px-1.5 h-10 shrink-0">
                                     <input 
                                         type="date" 
-                                        className="h-8 text-[13px] sm:text-sm bg-transparent border-none outline-none focus:ring-0 text-slate-700 dark:text-slate-200 w-full px-1 text-center min-w-[125px]"
+                                        className="h-8 text-[12px] xl:text-[13px] bg-transparent border-none outline-none focus:ring-0 text-slate-700 dark:text-slate-200 px-1 text-center w-[112px] xl:w-[120px]"
                                         value={customStartDate}
                                         onChange={e => {
                                             setSelectedPeriod('');
@@ -615,10 +630,10 @@ export default function ExpensesManagement() {
                                             setPage(1);
                                         }}
                                     />
-                                    <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 shrink-0"></div>
+                                    <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 shrink-0"></div>
                                     <input 
                                         type="date" 
-                                        className="h-8 text-[13px] sm:text-sm bg-transparent border-none outline-none focus:ring-0 text-slate-700 dark:text-slate-200 w-full px-1 text-center min-w-[125px]"
+                                        className="h-8 text-[12px] xl:text-[13px] bg-transparent border-none outline-none focus:ring-0 text-slate-700 dark:text-slate-200 px-1 text-center w-[112px] xl:w-[120px]"
                                         value={customEndDate}
                                         onChange={e => {
                                             setSelectedPeriod('');
@@ -630,7 +645,7 @@ export default function ExpensesManagement() {
 
                                 <button
                                     onClick={exportToExcel}
-                                    className="flex items-center justify-center gap-1.5 px-2.5 lg:px-3 h-10 bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] sm:text-sm font-medium rounded-full transition-colors shadow-sm whitespace-nowrap shrink-0 ml-auto"
+                                    className="flex items-center justify-center gap-1.5 px-3 h-10 bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] sm:text-sm font-medium rounded-full transition-colors shadow-sm whitespace-nowrap shrink-0 ml-auto"
                                 >
                                     <Download className="w-4 h-4 shrink-0" />
                                     <span className="hidden xl:inline">Exportă Excel</span>
@@ -696,7 +711,7 @@ export default function ExpensesManagement() {
                                                         return (
                                                             <div className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
                                                                 {u?.avatar_path ? (
-                                                                    <img src={u.avatar_path} alt={exp.user_name} className="w-4 h-4 rounded-full object-cover border border-slate-200 dark:border-slate-700" />
+                                                                    <img src={resolveMediaUrl(u.avatar_path)} alt={exp.user_name} className="w-4 h-4 rounded-full object-cover border border-slate-200 dark:border-slate-700" onError={(e) => { e.currentTarget.style.display = 'none' }} />
                                                                 ) : (
                                                                     <div className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center text-[8px] font-bold">
                                                                         {exp.user_name.charAt(0).toUpperCase()}
@@ -922,13 +937,13 @@ export default function ExpensesManagement() {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
-                        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50">
-                            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain" onClick={() => setShowModal(false)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-4 flex justify-between items-center">
+                            <h2 className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2">
                                 {editId ? 'Editează Cheltuială' : 'Înregistrează Cheltuială'}
                             </h2>
-                            <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+                            <button type="button" aria-label="Închide" onClick={() => setShowModal(false)} className="text-slate-400 hover:text-[var(--ui-label)] p-1 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors">
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
@@ -970,16 +985,21 @@ export default function ExpensesManagement() {
                                         <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Sumă *</label>
                                         <div className="flex gap-2">
                                             <div className="relative flex-1">
-                                                <input required type="number" step="0.01" min="0" className="w-full text-sm font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0.00" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} />
+                                                <input required type="number" step="0.01" min="0" className="w-full text-sm font-bold bg-white dark:bg-[#2c2c2e] border border-black/[0.12] dark:border-white/[0.14] text-slate-900 dark:text-white rounded-2xl px-3 py-2.5 focus:border-[var(--tenant-accent)] outline-none" placeholder="0.00" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} />
                                             </div>
-                                            <select
-                                                className="text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none"
-                                                value={formData.currency}
-                                                onChange={e => setFormData({...formData, currency: e.target.value})}
-                                            >
-                                                <option value="RON">RON</option>
-                                                <option value="EUR">EUR</option>
-                                            </select>
+                                            <div className="w-28 shrink-0">
+                                                <SearchableSelect
+                                                    showEmptyOption={false}
+                                                    allowClear={false}
+                                                    value={formData.currency}
+                                                    onChange={(val) => setFormData({...formData, currency: val})}
+                                                    searchPlaceholder="Monedă..."
+                                                    options={[
+                                                        { value: 'RON', label: 'RON' },
+                                                        { value: 'EUR', label: 'EUR' },
+                                                    ]}
+                                                />
+                                            </div>
                                         </div>
                                     </div>
                                     <div>
@@ -993,17 +1013,21 @@ export default function ExpensesManagement() {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Status *</label>
-                                        <select
-                                            className="w-full text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none"
+                                        <label htmlFor="expense-status-select" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Status *</label>
+                                        <SearchableSelect
+                                            id="expense-status-select"
+                                            showEmptyOption={false}
+                                            allowClear={false}
                                             value={formData.status}
-                                            onChange={e => setFormData({...formData, status: e.target.value})}
-                                        >
-                                            <option value="achitat">Achitat</option>
-                                            <option value="neachitat">Neachitat</option>
-                                            <option value="partial">Parțial</option>
-                                            <option value="stornat">Stornat</option>
-                                        </select>
+                                            onChange={(val) => setFormData({...formData, status: val})}
+                                            searchPlaceholder="Caută status..."
+                                            options={[
+                                                { value: 'achitat', label: 'Achitat' },
+                                                { value: 'neachitat', label: 'Neachitat' },
+                                                { value: 'partial', label: 'Parțial' },
+                                                { value: 'stornat', label: 'Stornat' },
+                                            ]}
+                                        />
                                     </div>
                                     {formData.status === 'partial' && (
                                         <div>
@@ -1038,7 +1062,7 @@ export default function ExpensesManagement() {
                                                     return (
                                                         <>
                                                             {u.avatar_path ? (
-                                                                <img src={u.avatar_path} alt={u.full_name} className="w-5 h-5 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" />
+                                                                <img src={resolveMediaUrl(u.avatar_path)} alt={u.full_name} className="w-5 h-5 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" onError={(e) => { e.currentTarget.style.display = 'none' }} />
                                                             ) : (
                                                                 <div className="w-5 h-5 flex-shrink-0 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center text-[10px] font-bold">
                                                                     {u.full_name?.charAt(0).toUpperCase()}
@@ -1090,7 +1114,7 @@ export default function ExpensesManagement() {
                                                         >
                                                             <div className="flex items-center gap-2 truncate">
                                                                 {u.avatar_path ? (
-                                                                    <img src={u.avatar_path} alt={u.full_name} className="w-5 h-5 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" />
+                                                                    <img src={resolveMediaUrl(u.avatar_path)} alt={u.full_name} className="w-5 h-5 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" onError={(e) => { e.currentTarget.style.display = 'none' }} />
                                                                 ) : (
                                                                     <div className="w-5 h-5 flex-shrink-0 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center text-[10px] font-bold">
                                                                         {u.full_name?.charAt(0).toUpperCase()}
@@ -1173,35 +1197,38 @@ export default function ExpensesManagement() {
             )}
 
             {/* Document Viewer Modal */}
-            {viewDocument && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden">
-                        <div className="p-3 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800">
-                            <h3 className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+            {viewDocument && (() => {
+                const resolvedDoc = resolveMediaUrl(viewDocument);
+                return (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain" onClick={() => setViewDocument(null)}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="ui-sheet-header p-3 flex justify-between items-center">
+                            <h3 className="font-semibold text-[var(--ui-label)] flex items-center gap-2">
                                 <FileText className="w-4 h-4 text-blue-500" />
                                 Vizualizare Document
                             </h3>
                             <div className="flex items-center gap-2">
-                                <a href={viewDocument} target="_blank" rel="noreferrer" className="px-3 py-1.5 text-sm bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 rounded-full transition-colors font-medium">
+                                <a href={resolvedDoc} target="_blank" rel="noreferrer" className="px-3 py-1.5 text-sm bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 rounded-full transition-colors font-medium">
                                     Deschide în tab nou
                                 </a>
-                                <button onClick={() => setViewDocument(null)} className="p-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors">
+                                <button type="button" aria-label="Închide" onClick={() => setViewDocument(null)} className="p-1.5 text-slate-500 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full transition-colors">
                                     <X className="w-5 h-5" />
                                 </button>
                             </div>
                         </div>
-                        <div className="flex-1 bg-slate-100 dark:bg-slate-950 p-2 relative">
-                            {viewDocument.toLowerCase().endsWith('.pdf') ? (
-                                <iframe src={viewDocument} className="w-full h-full rounded-lg bg-white" title="PDF Viewer" />
+                        <div className="flex-1 bg-[var(--ui-surface-subtle)] p-2 relative">
+                            {isPdfUrl(resolvedDoc) ? (
+                                <iframe src={resolvedDoc} className="w-full h-full rounded-lg bg-white" title="PDF Viewer" />
                             ) : (
-                                <div className="w-full h-full flex items-center justify-center overflow-auto bg-white dark:bg-slate-900 rounded-lg">
-                                    <img src={viewDocument} alt="Document" className="max-w-full max-h-full object-contain" />
+                                <div className="w-full h-full flex items-center justify-center overflow-auto bg-[var(--ui-surface)] rounded-lg">
+                                    <img src={resolvedDoc} alt="Document" className="max-w-full max-h-full object-contain" />
                                 </div>
                             )}
                         </div>
                     </div>
                 </div>
-            )}
+                );
+            })()}
         </div>
     )
 }

@@ -7,6 +7,7 @@ from datetime import date, datetime
 from app.database import get_db
 from app.models import Accommodation, AccommodationAssignment, User, Admin
 from app.api.admin_auth import get_current_admin
+from app.timezone import get_local_now
 
 router = APIRouter(prefix="/admin/accommodations", tags=["Admin - Cazari"])
 
@@ -121,7 +122,7 @@ def update_accommodation(
     if body.address is not None: acc.address = body.address
     if body.capacity is not None: acc.capacity = body.capacity
     if body.notes is not None: acc.notes = body.notes
-    acc.updated_at = datetime.utcnow()
+    acc.updated_at = get_local_now()
     db.commit()
     db.refresh(acc)
     return accommodation_to_dict(acc, include_assignments=True)
@@ -193,10 +194,16 @@ def remove_assignment(
     current_admin: Admin = Depends(get_current_admin),
 ):
     """Elimina repartizarea unui muncitor de la cazare"""
-    asgn = db.query(AccommodationAssignment).filter(
-        AccommodationAssignment.id == assignment_id,
-        AccommodationAssignment.accommodation_id == acc_id,
-    ).first()
+    asgn = (
+        db.query(AccommodationAssignment)
+        .join(Accommodation, AccommodationAssignment.accommodation_id == Accommodation.id)
+        .filter(
+            AccommodationAssignment.id == assignment_id,
+            AccommodationAssignment.accommodation_id == acc_id,
+            Accommodation.organization_id == current_admin.organization_id,
+        )
+        .first()
+    )
     if not asgn:
         raise HTTPException(status_code=404, detail="Repartizarea nu a fost gasita")
     db.delete(asgn)

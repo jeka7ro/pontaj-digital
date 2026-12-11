@@ -1,10 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, MapPin, CheckCircle2, Plus, Trash2, AlertTriangle, X, Clock } from 'lucide-react';
 import api from '../lib/api';
+import { useUIStore } from '../store/uiStore';
+import { formatDateBerlin } from '../lib/date';
+import { resolveMediaUrl } from '../lib/media';
 
 const DEFAULT_HOURS = Array.from({ length: 12 }, (_, i) => i + 7); // 07:00 to 18:00
 
 export default function TasksCalendarView({ tasks, users, workers, sites, fetchData, openModal }) {
+    const { showToast } = useUIStore();
     const [currentDate, setCurrentDate] = useState(new Date());
     const [searchQuery, setSearchQuery] = useState('');
     const [showWorkers, setShowWorkers] = useState(false);
@@ -19,7 +23,7 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
 
     const confirmDelete = async (action) => {
         try {
-            const dateStr = deleteInstanceDate ? new Date(deleteInstanceDate.getTime() - deleteInstanceDate.getTimezoneOffset() * 60000).toISOString().split('T')[0] : '';
+            const dateStr = deleteInstanceDate ? formatDateBerlin(deleteInstanceDate) : '';
             if (taskToDelete.frequency === 'Zilnic') {
                 await api.delete(`/admin/tasks/${taskToDelete.id}/instance?action=${action}&date=${dateStr}`);
             } else {
@@ -29,7 +33,7 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
             setTaskToDelete(null);
             setDeleteInstanceDate(null);
         } catch (err) {
-            alert('Eroare la ștergerea sarcinii: ' + (err.response?.data?.detail || err.message));
+            showToast('Eroare la ștergerea sarcinii: ' + (err.response?.data?.detail || err.message), 'error');
         }
     };
 
@@ -171,7 +175,7 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
             await api.put(`/admin/tasks/${task.id}`, dataToSubmit);
             fetchData(false);
         } catch (err) {
-            alert('Eroare la mutarea task-ului: ' + (err.response?.data?.detail || err.message));
+            showToast('Eroare la mutarea task-ului: ' + (err.response?.data?.detail || err.message), 'error');
         }
     };
 
@@ -308,7 +312,7 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
                                 weekDays.forEach(day => {
                                     if (day.getDay() === 0) return; // Skip Sundays!
                                     
-                                    const dayStr = new Date(day.getTime() - day.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+                                    const dayStr = formatDateBerlin(day);
                                     
                                     if (task.deleted_dates && task.deleted_dates.includes(dayStr)) {
                                         return;
@@ -413,7 +417,7 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
                                                 await api.put(`/admin/tasks/${task.id}`, dataToSubmit);
                                                 fetchData(false);
                                             } catch (err) {
-                                                alert('Eroare la asignare: ' + (err.response?.data?.detail || err.message));
+                                                showToast('Eroare la asignare: ' + (err.response?.data?.detail || err.message), 'error');
                                             }
                                         }
                                     }}
@@ -456,7 +460,7 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
                                                 {taskUser ? (
                                                     <div className="w-6 h-6 mb-0.5 shrink-0 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center overflow-hidden shadow-sm border border-current opacity-90">
                                                         {taskUser.avatar_path ? (
-                                                            <img src={taskUser.avatar_path.startsWith('http') ? taskUser.avatar_path : `${import.meta.env.VITE_API_URL || ''}${taskUser.avatar_path}`} alt={assigneeName} className="w-full h-full object-cover" />
+                                                            <img src={resolveMediaUrl(taskUser.avatar_path)} alt={assigneeName} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
                                                         ) : (
                                                             <span className="text-[9px] font-bold" style={{ color: 'inherit' }}>
                                                                 {assigneeName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()}
@@ -497,7 +501,7 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
                                             <div className="flex items-center gap-1.5 text-slate-300 mb-1.5 text-[9.5px] font-medium">
                                                 <div className="w-3.5 h-3.5 rounded-full bg-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
                                                     {taskUser?.avatar_path ? (
-                                                        <img src={taskUser.avatar_path.startsWith('http') ? taskUser.avatar_path : `${import.meta.env.VITE_API_URL || ''}${taskUser.avatar_path}`} className="w-full h-full object-cover" />
+                                                        <img src={resolveMediaUrl(taskUser.avatar_path)} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
                                                     ) : (
                                                         <span className="text-[6px] font-bold text-white">{assigneeName.substring(0,1)}</span>
                                                     )}
@@ -570,7 +574,7 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
                                 {/* Avatar */}
                                 <div className="w-7 h-7 shrink-0 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 dark:from-blue-900/40 dark:to-blue-800/40 border border-blue-200 dark:border-blue-700/50 flex items-center justify-center overflow-hidden">
                                     {u.avatar_path ? (
-                                        <img src={u.avatar_path.startsWith('http') ? u.avatar_path : `${import.meta.env.VITE_API_URL || ''}${u.avatar_path}`} alt={name} className="w-full h-full object-cover" />
+                                        <img src={resolveMediaUrl(u.avatar_path)} alt={name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
                                     ) : (
                                         <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300">{initials}</span>
                                     )}
@@ -597,16 +601,16 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
             </div>
             {/* Delete Modal */}
             {taskToDelete && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 ui-sheet-backdrop overscroll-contain" onClick={() => { setTaskToDelete(null); setDeleteInstanceDate(null); }}>
+                    <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
                         <div className="p-5">
                             <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4 text-red-600 mx-auto">
                                 <AlertTriangle className="w-6 h-6" />
                             </div>
-                            <h3 className="text-lg font-bold text-center text-slate-900 dark:text-white mb-2">
+                            <h3 className="text-lg font-bold text-center text-[var(--ui-label)] mb-2">
                                 Ștergere Sarcină
                             </h3>
-                            <p className="text-sm text-center text-slate-500 dark:text-slate-400 mb-6">
+                            <p className="text-sm text-center text-[var(--ui-label-secondary)] mb-6">
                                 {taskToDelete.frequency === 'Zilnic' 
                                     ? "Aceasta este o sarcină repetitivă. Ce dorești să ștergi?" 
                                     : "Ești sigur că vrei să ștergi această sarcină? Acțiunea este ireversibilă."}
@@ -615,20 +619,23 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
                             {taskToDelete.frequency === 'Zilnic' ? (
                                 <div className="space-y-2">
                                     <button 
+                                        type="button"
                                         onClick={() => confirmDelete('this')}
-                                        className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 text-sm font-medium transition-colors text-left flex flex-col"
+                                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--ui-surface-subtle)] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[var(--ui-label)] text-sm font-medium transition-colors text-left flex flex-col"
                                     >
                                         <span>Doar această instanță</span>
-                                        <span className="text-xs font-normal text-slate-500">Șterge doar sarcina din data selectată.</span>
+                                        <span className="text-xs font-normal text-[var(--ui-label-secondary)]">Șterge doar sarcina din data selectată.</span>
                                     </button>
                                     <button 
+                                        type="button"
                                         onClick={() => confirmDelete('following')}
-                                        className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 text-sm font-medium transition-colors text-left flex flex-col"
+                                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--ui-surface-subtle)] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[var(--ui-label)] text-sm font-medium transition-colors text-left flex flex-col"
                                     >
                                         <span>Aceasta și cele viitoare</span>
-                                        <span className="text-xs font-normal text-slate-500">Oprește repetarea începând cu această dată.</span>
+                                        <span className="text-xs font-normal text-[var(--ui-label-secondary)]">Oprește repetarea începând cu această dată.</span>
                                     </button>
                                     <button 
+                                        type="button"
                                         onClick={() => confirmDelete('all')}
                                         className="w-full py-2.5 px-4 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 text-sm font-medium transition-colors text-left flex flex-col"
                                     >
@@ -639,12 +646,14 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
                             ) : (
                                 <div className="flex gap-3">
                                     <button 
+                                        type="button"
                                         onClick={() => { setTaskToDelete(null); setDeleteInstanceDate(null); }}
-                                        className="flex-1 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                                        className="flex-1 ui-btn-secondary"
                                     >
                                         Anulează
                                     </button>
                                     <button 
+                                        type="button"
                                         onClick={() => confirmDelete('all')}
                                         className="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-medium shadow-sm transition-colors"
                                     >
@@ -655,8 +664,9 @@ export default function TasksCalendarView({ tasks, users, workers, sites, fetchD
 
                             {taskToDelete.frequency === 'Zilnic' && (
                                 <button 
+                                    type="button"
                                     onClick={() => { setTaskToDelete(null); setDeleteInstanceDate(null); }}
-                                    className="w-full mt-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                                    className="w-full mt-4 ui-btn-secondary"
                                 >
                                     Anulează
                                 </button>

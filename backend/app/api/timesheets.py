@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, case
 from datetime import datetime, timedelta, date
-from app.timezone import get_local_now, get_local_today
+from app.timezone import get_local_now, get_local_today, format_local_iso, DE_TZ
 from typing import List, Optional
 from pydantic import BaseModel
 
@@ -40,6 +40,7 @@ class TimesheetUpdate(BaseModel):
     check_out: Optional[str] = None
     break_duration: Optional[int] = None
     notes: Optional[str] = None
+    activities: Optional[List[ActivityInput]] = None
 
 class ApprovalAction(BaseModel):
     reason: Optional[str] = None
@@ -170,7 +171,10 @@ def get_timesheet_details(
     current_user: User = Depends(get_current_user)
 ):
     """Get timesheet details with activities"""
-    timesheet = db.query(Timesheet).filter(Timesheet.id == timesheet_id).first()
+    timesheet = db.query(Timesheet).filter(
+        Timesheet.id == timesheet_id,
+        Timesheet.organization_id == current_user.organization_id
+    ).first()
     
     if not timesheet:
         raise HTTPException(status_code=404, detail="Timesheet not found")
@@ -180,30 +184,35 @@ def get_timesheet_details(
         if not can_approve_timesheet(current_user, timesheet, db):
             raise HTTPException(status_code=403, detail="Not authorized to view this timesheet")
     
-    # Get segments
+    # Get segments (batched lines, activities, sites)
     segments = db.query(TimesheetSegment).filter(
         TimesheetSegment.timesheet_id == timesheet_id
     ).all()
-    
+
+    seg_ids = [s.id for s in segments]
+    site_ids = list({s.site_id for s in segments if s.site_id})
+    all_lines = db.query(TimesheetLine).filter(TimesheetLine.segment_id.in_(seg_ids)).all() if seg_ids else []
+    act_ids = list({ln.activity_id for ln in all_lines if ln.activity_id})
+    acts_map = {a.id: a for a in db.query(Activity).filter(Activity.id.in_(act_ids)).all()} if act_ids else {}
+    sites_map = {st.id: st for st in db.query(ConstructionSite).filter(ConstructionSite.id.in_(site_ids)).all()} if site_ids else {}
+    lines_by_seg = {}
+    for ln in all_lines:
+        lines_by_seg.setdefault(ln.segment_id, []).append(ln)
+
     segments_data = []
     for seg in segments:
-        # Get activities for this segment
-        lines = db.query(TimesheetLine).filter(
-            TimesheetLine.segment_id == seg.id
-        ).all()
-        
-        activities = []
-        for line in lines:
-            activity = db.query(Activity).filter(Activity.id == line.activity_id).first()
-            activities.append({
+        lines = lines_by_seg.get(seg.id, [])
+        activities = [
+            {
                 "id": line.id,
                 "activity_id": line.activity_id,
-                "activity_name": activity.name if activity else None,
+                "activity_name": acts_map[line.activity_id].name if line.activity_id in acts_map else None,
                 "quantity": float(line.quantity_numeric),
                 "unit_type": line.unit_type
-            })
-        
-        site = db.query(ConstructionSite).filter(ConstructionSite.id == seg.site_id).first()
+            }
+            for line in lines
+        ]
+        site = sites_map.get(seg.site_id)
         
         segments_data.append({
             "id": seg.id,
@@ -237,6 +246,14 @@ def create_timesheet(
     # Parse date
     timesheet_date = datetime.strptime(data.date, "%Y-%m-%d").date()
     
+    # Verify site belongs to current user's organization
+    valid_site = db.query(ConstructionSite).filter(
+        ConstructionSite.id == data.site_id,
+        ConstructionSite.organization_id == current_user.organization_id
+    ).first()
+    if not valid_site:
+        raise HTTPException(status_code=404, detail="Site not found")
+
     # Check for duplicate (one timesheet per day per user)
     existing = db.query(Timesheet).filter(
         Timesheet.owner_user_id == current_user.id,
@@ -281,9 +298,12 @@ def create_timesheet(
     db.add(segment)
     db.flush()
     
-    # Add activities
+    # Add activities (scoped to organization)
     for activity_input in data.activities:
-        activity = db.query(Activity).filter(Activity.id == activity_input.activity_id).first()
+        activity = db.query(Activity).filter(
+            Activity.id == activity_input.activity_id,
+            Activity.organization_id == current_user.organization_id
+        ).first()
         if not activity:
             continue
         
@@ -352,6 +372,24 @@ def update_timesheet(
     
     if data.notes is not None:
         timesheet.note_text = data.notes
+
+    if data.activities is not None and segment:
+        db.query(TimesheetLine).filter(TimesheetLine.segment_id == segment.id).delete()
+        act_ids = [a.activity_id for a in data.activities if a.activity_id]
+        acts_map = {
+            a.id: a for a in db.query(Activity).filter(Activity.id.in_(act_ids)).all()
+        } if act_ids else {}
+        for activity_input in data.activities:
+            activity = acts_map.get(activity_input.activity_id)
+            if not activity:
+                continue
+            db.add(TimesheetLine(
+                timesheet_id=timesheet.id,
+                segment_id=segment.id,
+                activity_id=activity_input.activity_id,
+                quantity_numeric=activity_input.quantity,
+                unit_type=activity.unit_type
+            ))
     
     db.commit()
     
@@ -387,7 +425,7 @@ def submit_timesheet(
     # Check if Site Manager (auto-approve)
     if current_user.role.code == "SITE_MANAGER":
         timesheet.status = "APPROVED"
-        timesheet.locked_at = datetime.utcnow()
+        timesheet.locked_at = get_local_now()
         timesheet.locked_by_user_id = current_user.id
     else:
         timesheet.status = "SUBMITTED"
@@ -439,10 +477,14 @@ def list_pending_timesheets(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin)
 ):
-    """List pending timesheets for approval (admin sees all)"""
-    query = db.query(Timesheet)
+    """List pending timesheets for approval (admin sees organization)"""
+    query = db.query(Timesheet).filter(
+        Timesheet.organization_id == current_admin.organization_id
+    )
     if status:
         query = query.filter(Timesheet.status == status)
+    if site_id:
+        query = query.join(TimesheetSegment).filter(TimesheetSegment.site_id == site_id).distinct()
     
     # Apply filters
     if date_from:
@@ -453,13 +495,37 @@ def list_pending_timesheets(
     total = query.count()
     
     timesheets = query.order_by(Timesheet.date.desc()).offset((page - 1) * page_size).limit(page_size).all()
-    
+    if not timesheets:
+        return {"timesheets": [], "total": total, "page": page, "page_size": page_size}
+
+    ts_ids = [ts.id for ts in timesheets]
+    user_ids = list({ts.owner_user_id for ts in timesheets if ts.owner_user_id})
+    users_map = {u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
+
+    all_segs = db.query(TimesheetSegment).filter(TimesheetSegment.timesheet_id.in_(ts_ids)).all()
+    segs_by_ts = {}
+    seg_ids = []
+    for seg in all_segs:
+        segs_by_ts.setdefault(seg.timesheet_id, []).append(seg)
+        seg_ids.append(seg.id)
+
+    all_geo = db.query(GeofencePause).filter(GeofencePause.segment_id.in_(seg_ids)).all() if seg_ids else []
+    geo_by_seg = {}
+    for gp in all_geo:
+        geo_by_seg.setdefault(gp.segment_id, []).append(gp)
+
+    act_counts = dict(
+        db.query(TimesheetLine.timesheet_id, func.count(TimesheetLine.id))
+        .filter(TimesheetLine.timesheet_id.in_(ts_ids))
+        .group_by(TimesheetLine.timesheet_id)
+        .all()
+    )
+
+    now_local = get_local_now()
     results = []
     for ts in timesheets:
-        owner = db.query(User).filter(User.id == ts.owner_user_id).first()
-        
-        # Get total hours
-        segments = db.query(TimesheetSegment).filter(TimesheetSegment.timesheet_id == ts.id).all()
+        owner = users_map.get(ts.owner_user_id)
+        segments = segs_by_ts.get(ts.id, [])
         total_hours = 0.0
         for seg in segments:
             if seg.check_in_time and seg.check_out_time:
@@ -468,25 +534,18 @@ def list_pending_timesheets(
                 if seg.break_start_time and seg.break_end_time:
                     break_delta = seg.break_end_time - seg.break_start_time
                     hours -= break_delta.total_seconds() / 3600
-                # Subtract geofence pause time
-                geo_pauses = db.query(GeofencePause).filter(GeofencePause.segment_id == seg.id).all()
-                for gp in geo_pauses:
-                    gp_end = gp.pause_end or get_local_now()
+                for gp in geo_by_seg.get(seg.id, []):
+                    gp_end = gp.pause_end or now_local
                     hours -= (gp_end - gp.pause_start).total_seconds() / 3600
                 total_hours += max(0, hours)
-        
-        # Get activities
-        activities_count = db.query(TimesheetLine).filter(
-            TimesheetLine.timesheet_id == ts.id
-        ).count()
-        
+
         results.append({
             "id": ts.id,
             "date": ts.date.isoformat() if ts.date else None,
             "employee_name": owner.full_name if owner else None,
             "employee_code": owner.employee_code if owner else None,
             "total_hours": round(total_hours, 2),
-            "activities_count": activities_count,
+            "activities_count": int(act_counts.get(ts.id, 0)),
             "note_text": ts.note_text
         })
     
@@ -505,7 +564,10 @@ def approve_timesheet(
     current_user: User = Depends(get_current_admin)
 ):
     """Approve timesheet"""
-    timesheet = db.query(Timesheet).filter(Timesheet.id == timesheet_id).first()
+    timesheet = db.query(Timesheet).filter(
+        Timesheet.id == timesheet_id,
+        Timesheet.organization_id == current_user.organization_id,
+    ).first()
     
     if not timesheet:
         raise HTTPException(status_code=404, detail="Timesheet not found")
@@ -518,7 +580,7 @@ def approve_timesheet(
         raise HTTPException(status_code=403, detail="Not authorized to approve this timesheet")
     
     timesheet.status = "APPROVED"
-    timesheet.locked_at = datetime.utcnow()
+    timesheet.locked_at = get_local_now()
     timesheet.locked_by_user_id = current_user.id
     
     db.commit()
@@ -537,7 +599,10 @@ def reject_timesheet(
     current_user: User = Depends(get_current_admin)
 ):
     """Reject timesheet with reason"""
-    timesheet = db.query(Timesheet).filter(Timesheet.id == timesheet_id).first()
+    timesheet = db.query(Timesheet).filter(
+        Timesheet.id == timesheet_id,
+        Timesheet.organization_id == current_user.organization_id,
+    ).first()
     
     if not timesheet:
         raise HTTPException(status_code=404, detail="Timesheet not found")
@@ -551,7 +616,7 @@ def reject_timesheet(
     
     timesheet.status = "DRAFT"  # Return to draft for editing
     timesheet.unlock_reason = action.reason or "Rejected by manager"
-    timesheet.unlocked_at = datetime.utcnow()
+    timesheet.unlocked_at = get_local_now()
     timesheet.unlocked_by_user_id = current_user.id
     
     db.commit()
@@ -576,20 +641,22 @@ def get_timesheet_stats(
     
     # Count all timesheets today
     ts_query = db.query(Timesheet).filter(
+        Timesheet.organization_id == current_admin.organization_id,
         Timesheet.date == today,
         Timesheet.owner_type == "USER"
     )
     if site_id:
-        ts_query = ts_query.join(TimesheetSegment).filter(TimesheetSegment.site_id == site_id)
+        ts_query = ts_query.join(TimesheetSegment).filter(TimesheetSegment.site_id == site_id).distinct()
     today_count = ts_query.count()
     
     # Total hours this week — BULK fetch
     week_ts_query = db.query(Timesheet).filter(
+        Timesheet.organization_id == current_admin.organization_id,
         Timesheet.date >= week_start,
         Timesheet.owner_type == "USER"
     )
     if site_id:
-        week_ts_query = week_ts_query.join(TimesheetSegment).filter(TimesheetSegment.site_id == site_id)
+        week_ts_query = week_ts_query.join(TimesheetSegment).filter(TimesheetSegment.site_id == site_id).distinct()
     week_timesheets = week_ts_query.all()
     
     total_hours_week = 0
@@ -607,8 +674,14 @@ def get_timesheet_stats(
                 hours -= (break_end - seg.break_start_time).total_seconds() / 3600
             total_hours_week += max(0, hours)
     
-    total_users = db.query(func.count(User.id)).filter(User.is_active == True).scalar()
-    total_sites = db.query(func.count(ConstructionSite.id)).filter(ConstructionSite.status == "active").scalar()
+    total_users = db.query(func.count(User.id)).filter(
+        User.organization_id == current_admin.organization_id,
+        User.is_active == True,
+    ).scalar()
+    total_sites = db.query(func.count(ConstructionSite.id)).filter(
+        ConstructionSite.organization_id == current_admin.organization_id,
+        ConstructionSite.status == "active",
+    ).scalar()
     
     return {
         "pending": today_count,
@@ -635,12 +708,13 @@ def get_dashboard_stats(
     # ── Bulk Fetch Last 7 Days ──
     start_date = today - timedelta(days=6)
     ts_query = db.query(Timesheet).filter(
+        Timesheet.organization_id == current_admin.organization_id,
         Timesheet.date >= start_date,
         Timesheet.date <= today,
         Timesheet.owner_type == "USER"
     )
     if site_id:
-        ts_query = ts_query.join(TimesheetSegment).filter(TimesheetSegment.site_id == site_id)
+        ts_query = ts_query.join(TimesheetSegment).filter(TimesheetSegment.site_id == site_id).distinct()
     all_7d_ts = ts_query.all()
     
     ts_ids = [ts.id for ts in all_7d_ts]
@@ -959,8 +1033,8 @@ def get_active_workers(
             "avatar_path": worker.avatar_path,
             "site_name": site.name if site else "Necunoscut",
             "site_id": site.id if site else None,
-            "check_in_time": str(first_segment.check_in_time),
-            "check_out_time": str(last_segment.check_out_time) if last_segment.check_out_time else None,
+            "check_in_time": format_local_iso(first_segment.check_in_time),
+            "check_out_time": format_local_iso(last_segment.check_out_time) if last_segment.check_out_time else None,
             "worked_hours": round(total_worked, 2),
             "break_hours": round(total_break, 2),
             "geofence_pause_hours": round(total_geofence_pause, 2),
@@ -1002,7 +1076,7 @@ def get_active_workers(
     # Find last known site for missing workers
     last_site_by_user = {}
     if missing_user_ids:
-        from sqlalchemy import func
+        from sqlalchemy import func, case
         subq = db.query(
             Timesheet.owner_user_id,
             func.max(Timesheet.date).label("max_date")
@@ -1057,7 +1131,10 @@ def get_worker_history(
     """Get a worker's personal info and full timesheet history"""
     from app.models import Role
     
-    worker = db.query(User).filter(User.id == worker_id).first()
+    worker = db.query(User).filter(
+        User.id == worker_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not worker:
         raise HTTPException(status_code=404, detail="Worker not found")
     
@@ -1065,6 +1142,7 @@ def get_worker_history(
     
     # Build timesheet query
     ts_query = db.query(Timesheet).filter(
+        Timesheet.organization_id == current_admin.organization_id,
         Timesheet.owner_user_id == worker_id,
         Timesheet.owner_type == "USER"
     )
@@ -1163,8 +1241,8 @@ def get_worker_history(
         history.append({
             "date": str(ts.date),
             "site_name": site.name if site else "Necunoscut",
-            "check_in": str(first_seg.check_in_time) if first_seg.check_in_time else None,
-            "check_out": str(last_seg.check_out_time) if last_seg.check_out_time else None,
+            "check_in": format_local_iso(first_seg.check_in_time) if first_seg.check_in_time else None,
+            "check_out": format_local_iso(last_seg.check_out_time) if last_seg.check_out_time else None,
             "worked_hours": round(total_worked, 2),
             "break_hours": round(total_break, 2),
             "status": status,
@@ -1352,8 +1430,11 @@ def add_activity_to_timesheet(
     if not segment:
         raise HTTPException(status_code=400, detail="No segment found for this timesheet")
     
-    # Get activity
-    act = db.query(Activity).filter(Activity.id == activity.activity_id).first()
+    # Get activity (org-scoped)
+    act = db.query(Activity).filter(
+        Activity.id == activity.activity_id,
+        Activity.organization_id == current_user.organization_id
+    ).first()
     if not act:
         raise HTTPException(status_code=404, detail="Activity not found")
     
@@ -1545,15 +1626,27 @@ def list_activity_categories(
         ActivityCategory.organization_id == current_admin.organization_id
     ).order_by(ActivityCategory.sort_order).all()
     
+    cat_ids = [cat.id for cat in categories]
+    counts_by_cat = {}
+    if cat_ids:
+        count_rows = (
+            db.query(
+                Activity.category_id,
+                func.count(Activity.id),
+                func.coalesce(func.sum(case((Activity.is_active == True, 1), else_=0)), 0),
+            )
+            .filter(Activity.category_id.in_(cat_ids))
+            .group_by(Activity.category_id)
+            .all()
+        )
+        counts_by_cat = {
+            cid: (int(total_c or 0), int(active_c or 0))
+            for cid, total_c, active_c in count_rows
+        }
+
     result = []
     for cat in categories:
-        activity_count = db.query(Activity).filter(
-            Activity.category_id == cat.id
-        ).count()
-        active_count = db.query(Activity).filter(
-            Activity.category_id == cat.id,
-            Activity.is_active == True
-        ).count()
+        activity_count, active_count = counts_by_cat.get(cat.id, (0, 0))
         result.append({
             "id": cat.id,
             "name": cat.name,
@@ -1680,7 +1773,7 @@ def approve_segment_overtime(
     
     segment.overtime_approved = True
     segment.overtime_approved_by = current_admin.id
-    segment.overtime_approved_at = datetime.utcnow()
+    segment.overtime_approved_at = get_local_now()
     
     db.commit()
     
@@ -1704,6 +1797,7 @@ def get_notification_feed(
     
     # ── Bulk fetch all data in 4 queries ──
     today_timesheets = db.query(Timesheet).filter(
+        Timesheet.organization_id == current_admin.organization_id,
         Timesheet.date == today,
         Timesheet.owner_type == "USER"
     ).all()
@@ -1748,8 +1842,8 @@ def get_notification_feed(
                 "icon": "🟢",
                 "message": f"{wname} a intrat pe șantier",
                 "detail": site_name,
-                "time": str(seg.check_in_time),
-                "timestamp": seg.check_in_time.timestamp(),
+                "time": format_local_iso(seg.check_in_time),
+                "timestamp": seg.check_in_time.replace(tzinfo=DE_TZ).timestamp(),
                 "worker_name": wname,
                 "avatar_path": avatar
             })
@@ -1761,8 +1855,8 @@ def get_notification_feed(
                     "icon": "☕",
                     "message": f"{wname} a intrat în pauză",
                     "detail": site_name,
-                    "time": str(seg.break_start_time),
-                    "timestamp": seg.break_start_time.timestamp(),
+                    "time": format_local_iso(seg.break_start_time),
+                    "timestamp": seg.break_start_time.replace(tzinfo=DE_TZ).timestamp(),
                     "worker_name": wname,
                     "avatar_path": avatar
                 })
@@ -1774,8 +1868,8 @@ def get_notification_feed(
                     "icon": "🔄",
                     "message": f"{wname} a revenit din pauză",
                     "detail": site_name,
-                    "time": str(seg.break_end_time),
-                    "timestamp": seg.break_end_time.timestamp(),
+                    "time": format_local_iso(seg.break_end_time),
+                    "timestamp": seg.break_end_time.replace(tzinfo=DE_TZ).timestamp(),
                     "worker_name": wname,
                     "avatar_path": avatar
                 })
@@ -1788,8 +1882,8 @@ def get_notification_feed(
                     "icon": "🔴",
                     "message": f"{wname} a ieșit de pe șantier",
                     "detail": f"{site_name} — {round(hours, 1)}h",
-                    "time": str(seg.check_out_time),
-                    "timestamp": seg.check_out_time.timestamp(),
+                    "time": format_local_iso(seg.check_out_time),
+                    "timestamp": seg.check_out_time.replace(tzinfo=DE_TZ).timestamp(),
                     "worker_name": wname,
                     "avatar_path": avatar
                 })
@@ -1826,12 +1920,46 @@ def export_timesheets_excel(
     end = date.fromisoformat(date_to) if date_to else today
 
     ts_query = db.query(Timesheet).filter(
+        Timesheet.organization_id == current_admin.organization_id,
         Timesheet.date >= start,
         Timesheet.date <= end,
         Timesheet.owner_type == "USER"
     )
 
     timesheets = ts_query.order_by(Timesheet.date.desc()).all()
+
+    ts_ids = [ts.id for ts in timesheets]
+    user_ids = list({ts.owner_user_id for ts in timesheets if ts.owner_user_id})
+    users_dict = {
+        u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()
+    } if user_ids else {}
+
+    all_segments = (
+        db.query(TimesheetSegment)
+        .filter(TimesheetSegment.timesheet_id.in_(ts_ids))
+        .order_by(TimesheetSegment.check_in_time.asc())
+        .all()
+    ) if ts_ids else []
+    segments_by_ts = {}
+    for seg in all_segments:
+        segments_by_ts.setdefault(seg.timesheet_id, []).append(seg)
+
+    site_ids = list({seg.site_id for seg in all_segments if seg.site_id})
+    sites_dict = {
+        s.id: s for s in db.query(ConstructionSite).filter(ConstructionSite.id.in_(site_ids)).all()
+    } if site_ids else {}
+
+    all_lines = (
+        db.query(TimesheetLine).filter(TimesheetLine.timesheet_id.in_(ts_ids)).all()
+    ) if ts_ids else []
+    lines_by_ts = {}
+    for ln in all_lines:
+        lines_by_ts.setdefault(ln.timesheet_id, []).append(ln)
+
+    act_ids = list({ln.activity_id for ln in all_lines if ln.activity_id})
+    acts_dict = {
+        a.id: a for a in db.query(Activity).filter(Activity.id.in_(act_ids)).all()
+    } if act_ids else {}
 
     wb = Workbook()
     ws = wb.active
@@ -1856,10 +1984,8 @@ def export_timesheets_excel(
     row = 2
     now = get_local_now()
     for ts in timesheets:
-        worker = db.query(User).filter(User.id == ts.owner_user_id).first()
-        segments = db.query(TimesheetSegment).filter(
-            TimesheetSegment.timesheet_id == ts.id
-        ).order_by(TimesheetSegment.check_in_time.asc()).all()
+        worker = users_dict.get(ts.owner_user_id)
+        segments = segments_by_ts.get(ts.id, [])
 
         if not segments:
             continue
@@ -1869,7 +1995,7 @@ def export_timesheets_excel(
 
         first_seg = segments[0]
         last_seg = segments[-1]
-        site = db.query(ConstructionSite).filter(ConstructionSite.id == first_seg.site_id).first()
+        site = sites_dict.get(first_seg.site_id)
 
         total_worked = 0
         total_break = 0
@@ -1888,12 +2014,13 @@ def export_timesheets_excel(
             total_break += max(0, seg_break)
 
         # Activities
-        lines = db.query(TimesheetLine).filter(TimesheetLine.timesheet_id == ts.id).all()
+        lines = lines_by_ts.get(ts.id, [])
         act_strs = []
         for ln in lines:
-            act = db.query(Activity).filter(Activity.id == ln.activity_id).first()
+            act = acts_dict.get(ln.activity_id)
             if act:
-                act_strs.append(f"{act.name}: {float(ln.quantity_numeric)} {ln.unit_type}")
+                qty = float(ln.quantity_numeric) if ln.quantity_numeric is not None else 0
+                act_strs.append(f"{act.name}: {qty} {ln.unit_type}")
 
         status = "Terminat" if all_checked_out else "Activ"
 

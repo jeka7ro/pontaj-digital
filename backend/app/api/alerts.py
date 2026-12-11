@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
@@ -8,6 +9,7 @@ from app.database import get_db
 from app.models import User, Alert, AlertAcknowledgement, ConstructionSite, Admin
 from app.api.auth import get_current_user
 from app.api.admin_auth import get_current_admin
+from app.timezone import get_local_now
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -67,6 +69,16 @@ def list_all_alerts(
     if current_admin.organization_id:
         query = query.filter(Alert.organization_id == current_admin.organization_id)
     alerts = query.order_by(Alert.created_at.desc()).all()
+    alert_ids = [a.id for a in alerts]
+    ack_counts = dict(
+        db.query(
+            AlertAcknowledgement.alert_id,
+            func.count(AlertAcknowledgement.id)
+        )
+        .filter(AlertAcknowledgement.alert_id.in_(alert_ids))
+        .group_by(AlertAcknowledgement.alert_id)
+        .all()
+    ) if alert_ids else {}
     return [
         {
             "id": a.id,
@@ -75,9 +87,7 @@ def list_all_alerts(
             "target_id": a.target_id,
             "created_at": a.created_at.isoformat() if a.created_at else None,
             "author_id": a.author_id,
-            "acknowledgements_count": db.query(AlertAcknowledgement).filter(
-                AlertAcknowledgement.alert_id == a.id
-            ).count(),
+            "acknowledgements_count": ack_counts.get(a.id, 0),
         }
         for a in alerts
     ]
@@ -90,9 +100,13 @@ def delete_alert(
     current_admin: Admin = Depends(get_current_admin)
 ):
     """Delete an alert (Admin only)"""
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    alert = db.query(Alert).filter(
+        Alert.id == alert_id,
+        Alert.organization_id == current_admin.organization_id,
+    ).first()
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
+    db.query(AlertAcknowledgement).filter(AlertAcknowledgement.alert_id == alert_id).delete()
     db.delete(alert)
     db.commit()
     return {"status": "ok"}
@@ -106,7 +120,7 @@ def get_active_alerts(
     Get all active alerts for the current employee that they haven't acknowledged yet.
     Filters by ALL, their specific SITE, or their specific USER id.
     """
-    now = datetime.utcnow()
+    now = get_local_now()
     
     # Base query: active alerts for this organization, not expired
     query = db.query(Alert).filter(
@@ -152,8 +166,11 @@ def acknowledge_alert(
     """
     Employee acknowledges an alert
     """
-    # Check if alert exists
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    # Check if alert exists in user's organization
+    alert = db.query(Alert).filter(
+        Alert.id == alert_id,
+        Alert.organization_id == current_user.organization_id,
+    ).first()
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
         

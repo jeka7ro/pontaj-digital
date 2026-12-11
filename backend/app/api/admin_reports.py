@@ -20,12 +20,15 @@ from app.api.admin_auth import get_current_admin
 router = APIRouter()
 
 
-def _build_report_data(db: Session, date_from=None, date_to=None, employee_id=None, site_id=None):
-    """Build report data — optimized: bulk queries, no N+1"""
+def _build_report_data(db: Session, organization_id: str, date_from=None, date_to=None, employee_id=None, site_id=None):
+    """Build report data — optimized: org-scoped, bulk queries, no N+1"""
     from sqlalchemy import and_
 
     # ── 1. Fetch matching timesheets ──────────────────────────────────────
-    query = db.query(Timesheet).filter(Timesheet.owner_type == "USER")
+    query = db.query(Timesheet).filter(
+        Timesheet.organization_id == organization_id,
+        Timesheet.owner_type == "USER",
+    )
     if date_from:
         query = query.filter(Timesheet.date >= datetime.strptime(date_from, "%Y-%m-%d").date())
     if date_to:
@@ -153,7 +156,7 @@ async def preview_timesheets(
     admin: Admin = Depends(get_current_admin)
 ):
     """Preview timesheet data"""
-    results = _build_report_data(db, date_from, date_to, employee_id, site_id)
+    results = _build_report_data(db, admin.organization_id, date_from, date_to, employee_id, site_id)
     total_hours = sum(r["hours_worked"] for r in results)
 
     return {
@@ -177,7 +180,7 @@ async def export_timesheets_excel(
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
     from openpyxl.utils import get_column_letter
 
-    results = _build_report_data(db, date_from, date_to, employee_id, site_id)
+    results = _build_report_data(db, admin.organization_id, date_from, date_to, employee_id, site_id)
 
     wb = Workbook()
     ws = wb.active

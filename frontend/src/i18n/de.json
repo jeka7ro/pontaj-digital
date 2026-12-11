@@ -10,7 +10,9 @@
     "teams": "Teams",
     "settings": "Einstellungen",
     "notifications": "Benachrichtigungen",
-    "fleet": "Fuhrpark"
+    "fleet": "Fuhrpark",
+    "clients": "Kunden",
+    "warehouse": "Lager"
   },
   "common": {
     "save": "Speichern",
@@ -87,7 +89,15 @@
     "optional": "optional",
     "notifications": "Notifications",
     "add_photo": "Add Photo",
-    "save_draft": "Save Draft"
+    "save_draft": "Save Draft",
+    "clear": "Leeren",
+    "create": "Erstellen",
+    "delete_photo": "Foto löschen",
+    "edit_category": "Kategorie bearbeiten",
+    "error": "Fehler",
+    "errors_list": "Fehler",
+    "rename": "Umbenennen",
+    "solution_by": "Eine digitale Lösung von"
   },
   "users": {
     "title": "Mitarbeiterverwaltung",
@@ -160,7 +170,12 @@
       "message": "Sind Sie sicher, dass Sie {{count}} ausgewählte Mitarbeiter löschen möchten?"
     },
     "driver": "Fahrer",
-    "drivers": "Fahrer"
+    "drivers": "Fahrer",
+    "code": "Code",
+    "date": "Datum",
+    "employee": "Mitarbeiter",
+    "search_name": "Nach Namen suchen",
+    "search_name_code": "Nach Name oder Code suchen"
   },
   "sites": {
     "title": "Baustellen",
@@ -242,7 +257,49 @@
     "delete_vehicle": "Fahrzeug löschen",
     "no_vehicles": "Keine Fahrzeuge gefunden",
     "save_vehicle": "Fahrzeug speichern",
-    "confirm_delete_vehicle": "Dieses Fahrzeug wirklich löschen?"
+    "confirm_delete_vehicle": "Dieses Fahrzeug wirklich löschen?",
+    "delete_confirm_msg": "Löschen bestätigen für",
+    "errors": {
+      "delete": "Fehler beim Löschen des Fahrzeugs",
+      "load": "Fehler beim Laden des Fuhrparks",
+      "save": "Fehler beim Speichern des Fahrzeugs"
+    },
+    "drivers": "Fahrer",
+    "drivers_desc": "Wählen Sie die Mitarbeiter (Fahrer/Bediener) aus, die es nutzen dürfen.",
+    "placeholders": {
+      "name": "Z. B.: Dacia Duster",
+      "notes": "Optionale Details...",
+      "plate": "Z. B.: B 12 ABC"
+    },
+    "plate_number": "Kennzeichen",
+    "sites_desc": "Wählen Sie die Baustellen aus, denen dieses Fahrzeug oder Gerät zugewiesen ist.",
+    "statuses": {
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "maintenance": "Wartung",
+      "service": "In der Werkstatt"
+    },
+    "type": "Typ",
+    "types": {
+      "car": "PKW",
+      "cherry_picker": "Hubarbeitsbühne",
+      "compactor": "Verdichter / Walze",
+      "concrete_mixer": "Betonmischer",
+      "crane": "Kran",
+      "crane_truck": "Kranwagen",
+      "excavator": "Bagger",
+      "forklift": "Gabelstapler",
+      "generator": "Generator",
+      "grader": "Grader",
+      "mobile_workshop": "Werkstattwagen",
+      "other": "Sonstiges",
+      "pickup_4x4": "Pick-up / 4x4",
+      "pile_driver": "Bohr-/Rammgerät",
+      "telehandler": "Teleskoplader",
+      "tractor_trailer": "Sattelzug",
+      "truck": "LKW",
+      "van": "Transporter"
+    }
   },
   "reports": {
     "title": "Berichte",
@@ -284,7 +341,8 @@
       "hours_day": "Stunden nach Tag",
       "workers": "Arbeiter",
       "site_distribution": "Baustellenverteilung",
-      "employee_ranking": "Mitarbeiter-Ranking"
+      "employee_ranking": "Mitarbeiter-Ranking",
+      "hours": "Stunden"
     },
     "tabs": {
       "timesheets": "Zeiterfassungsdetails",
@@ -312,7 +370,8 @@
     "worker_access": "Mitarbeiterzugang",
     "pin": "PIN",
     "enter_code": "Mitarbeiternummer eingeben",
-    "enter_pin": "PIN eingeben"
+    "enter_pin": "PIN eingeben",
+    "authenticating": "Wird angemeldet"
   },
   "timesheets": {
     "title": "Zeiterfassung",
@@ -358,7 +417,8 @@
     "status": {
       "break": "Pause",
       "finished": "Fertig",
-      "working": "Arbeitet"
+      "working": "Arbeitet",
+      "not_clocked_in": "Nicht eingestempelt"
     },
     "clock_in": "Clock In",
     "on_site": "You are on site",
@@ -421,7 +481,10 @@
     "manage_daily": "Manage your daily timesheets",
     "create_first_start": "Create your first timesheet to get started",
     "create_timesheet": "Create Timesheet",
-    "distance": "distance"
+    "distance": "distance",
+    "table": {
+      "break_minutes": "Pause (Min.)"
+    }
   },
   "dashboard": {
     "title": "Kontrollzentrum",
@@ -449,7 +512,46 @@
     "total_workers": "Mitarbeiter gesamt",
     "assigned_vehicles": "Zugewiesene Fahrzeuge",
     "no_active_workers": "Derzeit keine aktiven Mitarbeiter",
-    "workers_appear_here": "Werden beim Check-in angezeigt"
+    "workers_appear_here": "Werden beim Check-in angezeigt",
+    "all_in_progress": "Alle in Bearbeitung",
+    "change_last_month": "im Vergleich zum Vormonat",
+    "change_this_week": "diese Woche",
+    "clock_in_gps": "Einstempeln mit GPS-Standort",
+    "complete_daily": "Täglichen Stundenzettel ausfüllen",
+    "hours_this_month": "Stunden diesen Monat",
+    "manage_team": "Team verwalten",
+    "settings": "Einstellungen",
+    "welcome_back": "Willkommen zurück",
+    "activities": "Aktivitäten",
+    "all_ok": "Alles in Ordnung!",
+    "break": "Pause",
+    "check_in": "Check-in",
+    "done": "Beendet",
+    "finished_today": "Heute beendet",
+    "generate_report": "Excel-Bericht erstellen",
+    "gps_lost": "GPS verloren",
+    "hourly_activity": "Stündliche Aktivität — Heute",
+    "late_arrivals": "Verspätungen",
+    "live_workers_title": "Aktive Mitarbeiter — Live",
+    "manage_catalog": "Katalog verwalten",
+    "manage_users": "Mitarbeiterverwaltung",
+    "no_alerts": "Keine Warnungen oder Verspätungen",
+    "on_break_status": "Pause",
+    "outside_zone": "Außerhalb der Zone",
+    "production_today": "Produktion heute",
+    "recent_timesheets": "Letzte Stundenzettel",
+    "reported_activities": "Gemeldete Aktivitäten",
+    "reported_activities_today": "Heute gemeldete Aktivitäten",
+    "site": "Baustelle",
+    "site_distribution": "Verteilung nach Baustellen — Heute",
+    "todays_shift": "Heutige Schicht",
+    "top_performers_today": "Top-Leister — Heute",
+    "total_days_worked": "Arbeitstage (gesamt)",
+    "view_timesheets": "Live-Stundenzettel ansehen",
+    "will_appear_on_checkin": "Erscheinen nach dem Einstempeln",
+    "worker": "Mitarbeiter",
+    "workers_per_day": "Mitarbeiter pro Tag — Letzte 7 Tage",
+    "working": "Arbeitet"
   },
   "settings": {
     "title": "Einstellungen",
@@ -484,7 +586,38 @@
     "units": {
       "buc": "Stück",
       "sqm": "qm"
-    }
+    },
+    "active_count": "Aktiv",
+    "add_cat_activity": "Aktivität zur Kategorie hinzufügen",
+    "category_name": "Kategoriename",
+    "color": "Farbe",
+    "create_category": "Kategorie erstellen",
+    "deactivated": {
+      "message": "Die Aktivität wurde als inaktiv markiert.",
+      "title": "Aktivität inaktiv"
+    },
+    "delete": {
+      "activity_message": "Möchten Sie wirklich nur diese Aktivität löschen?",
+      "activity_title": "Aktivität löschen",
+      "category_message": "Möchten Sie die Kategorie wirklich löschen? Dabei werden auch die zugehörigen Aktivitäten gelöscht.",
+      "category_title": "Kategorie löschen"
+    },
+    "edit_activity": "Aktivität bearbeiten",
+    "edit_category": "Kategorie bearbeiten",
+    "errors": {
+      "delete_activity": "Fehler beim Löschen der Aktivität",
+      "delete_category": "Fehler beim Löschen der Kategorie",
+      "save_activity": "Fehler beim Speichern der Aktivität",
+      "save_category": "Fehler beim Speichern der Kategorie"
+    },
+    "inactive_count": "Inaktiv",
+    "new_category": "Neue Kategorie",
+    "no_categories": "Keine Kategorien definiert",
+    "no_categories_hint": "Definieren Sie eine Kategorie, um Aktivitäten zu gruppieren",
+    "no_match": "Keine passenden Aktivitäten gefunden",
+    "rules": "Norm / Regeln",
+    "subtitle": "Aktivitätskatalog und Arbeitsnormen verwalten",
+    "total_activities": "Gesamtaktivitäten"
   },
   "notifications": {
     "title": "Benachrichtigungen",
@@ -671,5 +804,12 @@
     "assign_employees": "Mitarbeiter zuweisen",
     "assigned_employees": "Zugewiesene Mitarbeiter",
     "no_employees_assigned": "Keine Mitarbeiter"
+  },
+  "photos": {
+    "add_description": "Beschreibung hinzufügen",
+    "delete_multiple_confirm": "Möchten Sie {{count}} ausgewählte Fotos wirklich löschen?",
+    "delete_single_confirm": "Möchten Sie dieses Foto wirklich löschen?",
+    "no_photos_yet": "Noch keine Fotos hochgeladen",
+    "no_photos_yet_desc": "Von Baustellen hochgeladene Fotos erscheinen hier"
   }
 }

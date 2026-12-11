@@ -7,6 +7,7 @@ from datetime import datetime
 from app.database import get_db
 from app.models import Emergency, Admin
 from app.api.admin_auth import get_current_admin
+from app.timezone import get_local_now
 
 router = APIRouter(prefix="/admin/emergencies", tags=["Admin - Urgente"])
 
@@ -92,9 +93,9 @@ def change_status(
     
     if body.status == "resolved":
         e.resolved_by = current_admin.id
-        e.resolved_at = datetime.utcnow()
+        e.resolved_at = get_local_now()
         
-    e.updated_at = datetime.utcnow()
+    e.updated_at = get_local_now()
     db.commit()
     db.refresh(e)
     return emergency_to_dict(e)

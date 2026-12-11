@@ -17,6 +17,7 @@ from sqlalchemy import func
 from app.database import get_db
 from app.models import Vehicle, VehicleSiteAssignment, VehicleUserAssignment, ConstructionSite, User, Admin, EquipmentDailyLog, VehicleFuelEntry, VehicleDailyKm, WarehouseTransaction, WarehouseItem
 from app.api.admin_auth import get_current_admin
+from app.timezone import get_local_today
 
 router = APIRouter(prefix="/admin/vehicles", tags=["admin-fleet"])
 
@@ -248,8 +249,8 @@ def get_expiring_documents(
     ).all()
     
     alerts = []
-    threshold_date = date.today() + timedelta(days=45)
-    today_str = date.today().isoformat()
+    today = get_local_today()
+    threshold_date = today + timedelta(days=45)
     
     for v in vehicles:
         for doc in _parse_vehicle_docs(v.documents):
@@ -258,7 +259,7 @@ def get_expiring_documents(
                 try:
                     exp = date.fromisoformat(exp_str)
                     if exp <= threshold_date:
-                        days_left = (exp - date.today()).days
+                        days_left = (exp - today).days
                         if days_left < 0:
                             status = 'expired'
                         elif days_left <= 7:
@@ -296,12 +297,14 @@ def vehicles_for_site(
         VehicleSiteAssignment.site_id == site_id,
         VehicleSiteAssignment.is_active == True,
     ).all()
-    result = []
-    for a in assignments:
-        v = db.query(Vehicle).filter(Vehicle.id == a.vehicle_id).first()
-        if v:
-            result.append(get_vehicle_with_ids(v, db))
-    return result
+    v_ids = [a.vehicle_id for a in assignments]
+    if not v_ids:
+        return []
+    vehicles = db.query(Vehicle).filter(
+        Vehicle.id.in_(v_ids),
+        Vehicle.organization_id == current_admin.organization_id,
+    ).all()
+    return [get_vehicle_with_ids(v, db) for v in vehicles]
 
 
 @router.get("/fleet-report")
@@ -316,46 +319,67 @@ def fleet_report(
         Vehicle.organization_id == current_admin.organization_id
     ).all()
 
-    d_from = date.fromisoformat(date_from) if date_from else date.today().replace(day=1)
-    d_to = date.fromisoformat(date_to) if date_to else date.today()
+    today = get_local_today()
+    d_from = date.fromisoformat(date_from) if date_from else today.replace(day=1)
+    d_to = date.fromisoformat(date_to) if date_to else today
 
-    result = []
-    for v in vehicles:
-        km_logs = db.query(VehicleDailyKm).filter(
-            VehicleDailyKm.vehicle_id == v.id,
+    vehicle_ids = [v.id for v in vehicles]
+    km_by_vehicle = {}
+    fuel_by_vehicle = {}
+    users_by_id = {}
+
+    if vehicle_ids:
+        all_km = db.query(VehicleDailyKm).filter(
+            VehicleDailyKm.vehicle_id.in_(vehicle_ids),
             VehicleDailyKm.date >= d_from,
             VehicleDailyKm.date <= d_to,
         ).all()
-        
-        fuel_logs = db.query(VehicleFuelEntry).filter(
-            VehicleFuelEntry.vehicle_id == v.id,
+        for km in all_km:
+            km_by_vehicle.setdefault(km.vehicle_id, []).append(km)
+
+        all_fuel = db.query(VehicleFuelEntry).filter(
+            VehicleFuelEntry.vehicle_id.in_(vehicle_ids),
             VehicleFuelEntry.date >= d_from,
             VehicleFuelEntry.date <= d_to,
         ).all()
+        for fl in all_fuel:
+            fuel_by_vehicle.setdefault(fl.vehicle_id, []).append(fl)
+
+        driver_ids = set()
+        for row in all_km + all_fuel:
+            d_id = getattr(row, 'driver_id', None) or getattr(row, 'user_id', None)
+            if d_id:
+                driver_ids.add(d_id)
+        if driver_ids:
+            users_by_id = {u.id: u for u in db.query(User).filter(User.id.in_(driver_ids)).all()}
+
+    result = []
+    for v in vehicles:
+        km_logs = km_by_vehicle.get(v.id, [])
+        fuel_logs = fuel_by_vehicle.get(v.id, [])
 
         days_used = len(km_logs)
         total_fuel = sum((l.liters or 0) for l in fuel_logs)
         refuel_events = len(fuel_logs)
 
         last_op_name = None
-        
-        # We need to correctly sort checking dates
         all_logs = []
         for km in km_logs:
-            # Note: driver_id might not exist on VehicleDailyKm, if it doesn't we skip or use operator if we add it
             d_id = getattr(km, 'driver_id', None) or getattr(km, 'user_id', None)
-            d_date = getattr(km, 'date', None) or getattr(km, 'created_at')
+            d_date = getattr(km, 'date', None) or getattr(km, 'created_at', None)
             if d_id and d_date:
-                all_logs.append({"date": d_date, "driver_id": d_id})
+                sort_d = d_date.date() if hasattr(d_date, 'date') else d_date
+                all_logs.append({"date": sort_d, "driver_id": d_id})
         for fl in fuel_logs:
             d_id = getattr(fl, 'driver_id', None) or getattr(fl, 'user_id', None)
-            d_date = getattr(fl, 'date', None) or getattr(fl, 'created_at')
+            d_date = getattr(fl, 'date', None) or getattr(fl, 'created_at', None)
             if d_id and d_date:
-                all_logs.append({"date": d_date, "driver_id": d_id})
-            
+                sort_d = d_date.date() if hasattr(d_date, 'date') else d_date
+                all_logs.append({"date": sort_d, "driver_id": d_id})
+
         last_logs = sorted(all_logs, key=lambda l: l['date'], reverse=True)
         if last_logs and last_logs[0].get('driver_id'):
-            op = db.query(User).filter(User.id == last_logs[0]['driver_id']).first()
+            op = users_by_id.get(last_logs[0]['driver_id'])
             if op:
                 last_op_name = f"{op.first_name} {op.last_name}"
 
@@ -499,29 +523,21 @@ async def upload_vehicle_document(
     if not v:
         raise HTTPException(status_code=404, detail="Vehicul negasit")
 
-    # Create directory if it doesn't exist
-    upload_dir = "uploads/vehicles"
-    os.makedirs(upload_dir, exist_ok=True)
-    
     import uuid
-    file_ext = file.filename.split(".")[-1]
+    orig_name = file.filename or "document"
+    file_ext = orig_name.rsplit(".", 1)[-1] if "." in orig_name else "bin"
     safe_filename = f"{uuid.uuid4().hex}.{file_ext}"
-    file_path = os.path.join(upload_dir, safe_filename)
-    
-    with open(file_path, "wb") as buffer:
-        content = await file.read()
-        buffer.write(content)
-        
-    doc_url = f"/api/{file_path}"
-    
+    content = await file.read()
+    doc_url = upload_file(content, f"vehicles/{vehicle_id}/{safe_filename}", get_content_type(orig_name))
+
     docs = _parse_vehicle_docs(v.documents)
     new_doc = {
         "id": str(uuid.uuid4()),
-        "name": custom_name.strip() if custom_name and custom_name.strip() else file.filename,
+        "name": custom_name.strip() if custom_name and custom_name.strip() else orig_name,
         "url": doc_url,
-        "uploaded_at": str(date.today()),
+        "uploaded_at": str(get_local_today()),
         "expiry_date": expiry_date,
-        "original_filename": file.filename
+        "original_filename": orig_name
     }
     docs.append(new_doc)
     v.documents = docs
@@ -541,12 +557,14 @@ def vehicles_for_user(
         VehicleUserAssignment.user_id == user_id,
         VehicleUserAssignment.is_active == True,
     ).all()
-    result = []
-    for a in assignments:
-        v = db.query(Vehicle).filter(Vehicle.id == a.vehicle_id).first()
-        if v:
-            result.append(get_vehicle_with_ids(v, db))
-    return result
+    v_ids = [a.vehicle_id for a in assignments]
+    if not v_ids:
+        return []
+    vehicles = db.query(Vehicle).filter(
+        Vehicle.id.in_(v_ids),
+        Vehicle.organization_id == current_admin.organization_id,
+    ).all()
+    return [get_vehicle_with_ids(v, db) for v in vehicles]
 
 
 @router.post("/equipment-logs", status_code=201)
@@ -556,6 +574,12 @@ def add_equipment_log(
     db: Session = Depends(get_db),
 ):
     import uuid
+    vehicle = db.query(Vehicle).filter(
+        Vehicle.id == payload.vehicle_id,
+        Vehicle.organization_id == current_admin.organization_id,
+    ).first()
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Vehicul negasit")
     log_date = date.fromisoformat(payload.date)
     
     # Check if a log already exists for this vehicle and date
@@ -670,6 +694,12 @@ def get_equipment_log(
     current_admin: Admin = Depends(get_current_admin),
     db: Session = Depends(get_db)
 ):
+    vehicle = db.query(Vehicle).filter(
+        Vehicle.id == vehicle_id,
+        Vehicle.organization_id == current_admin.organization_id,
+    ).first()
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Vehicul negasit")
     log_date = date.fromisoformat(date_str)
     log = db.query(EquipmentDailyLog).filter(
         EquipmentDailyLog.vehicle_id == vehicle_id,

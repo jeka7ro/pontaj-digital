@@ -96,15 +96,17 @@ async def upload_photo(
     # Validate file
     validate_image(file)
     
-    # Verify timesheet exists
-    timesheet = db.query(Timesheet).filter(Timesheet.id == timesheet_id).first()
+    # Verify timesheet exists and belongs to current user's organization
+    timesheet = db.query(Timesheet).filter(
+        Timesheet.id == timesheet_id,
+        Timesheet.organization_id == current_user.organization_id
+    ).first()
     if not timesheet:
         raise HTTPException(status_code=404, detail="Timesheet not found")
     
-    # Generate unique filename with timestamp
+    # Generate unique filename with timestamp (resize_image_bytes always outputs JPEG)
     timestamp = get_local_now().strftime("%Y%m%d_%H%M%S")
-    ext = Path(file.filename).suffix.lower()
-    safe_filename = f"{timestamp}_{hashlib.md5(file.filename.encode()).hexdigest()[:8]}{ext}"
+    safe_filename = f"{timestamp}_{hashlib.md5(file.filename.encode()).hexdigest()[:8]}.jpg"
     
     # Storage paths
     storage_path = f"sites/{timesheet.site_id}/{safe_filename}"
@@ -152,6 +154,8 @@ async def upload_photo(
             "file_size": photo.file_size
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
 
@@ -165,6 +169,13 @@ def get_timesheet_photos(
     """
     Get all photos for a timesheet
     """
+    timesheet = db.query(Timesheet).filter(
+        Timesheet.id == timesheet_id,
+        Timesheet.organization_id == current_user.organization_id
+    ).first()
+    if not timesheet:
+        raise HTTPException(status_code=404, detail="Timesheet not found")
+
     photos = db.query(TimesheetPhoto).filter(
         TimesheetPhoto.timesheet_id == timesheet_id
     ).order_by(TimesheetPhoto.uploaded_at.desc()).all()
@@ -195,9 +206,20 @@ def delete_photo(
     """
     Delete a photo
     """
-    photo = db.query(TimesheetPhoto).filter(TimesheetPhoto.id == photo_id).first()
+    photo = (
+        db.query(TimesheetPhoto)
+        .join(Timesheet, TimesheetPhoto.timesheet_id == Timesheet.id)
+        .filter(
+            TimesheetPhoto.id == photo_id,
+            Timesheet.organization_id == current_user.organization_id
+        )
+        .first()
+    )
     if not photo:
         raise HTTPException(status_code=404, detail="Photo not found")
+    role_code = current_user.role.code if current_user.role else "WORKER"
+    if photo.uploaded_by != current_user.id and role_code not in ("ADMIN", "SUPER_ADMIN", "SITE_MANAGER", "TEAM_LEAD"):
+        raise HTTPException(status_code=403, detail="Not authorized to delete this photo")
     
     # Delete files from storage
     delete_file(photo.file_path)

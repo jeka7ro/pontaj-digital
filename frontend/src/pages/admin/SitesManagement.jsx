@@ -441,8 +441,8 @@ export default function SitesManagement() {
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gestionare Șantiere</h1>
             </div>
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700/50">
-                    <div className="relative group flex items-center w-full sm:w-auto">
+                <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-700/50">
+                    <div className="relative group flex items-center w-full lg:flex-1 lg:min-w-[190px] lg:max-w-[290px]">
                         <div className="absolute left-3.5 text-slate-400 group-focus-within:text-blue-500 transition-colors">
                             <Search className="w-4 h-4" />
                         </div>
@@ -451,7 +451,7 @@ export default function SitesManagement() {
                             placeholder="Caută după nume, client, locație..."
                             value={search}
                             onChange={(e) => {setSearch(e.target.value); setCurrentPage(PAGE_ID, 1)}}
-                            className="w-full sm:w-64 md:w-80 h-10 pl-10 pr-[72px] bg-slate-50 dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-full focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                            className="w-full h-10 pl-10 pr-[72px] bg-slate-50 dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-full focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
                         />
                         {search && (
                             <div className="absolute right-1.5 flex items-center gap-1 bg-blue-600 px-2 py-1 rounded-full shadow-sm">
@@ -468,18 +468,22 @@ export default function SitesManagement() {
                         )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
-                        <select
+                    <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 w-full lg:w-auto justify-end shrink-0">
+                        <SearchableSelect
+                            autoWidth
+                            showEmptyOption={false}
+                            allowClear={false}
                             value={statusFilter}
-                            onChange={(e) => {setStatusFilter(e.target.value); setCurrentPage(PAGE_ID, 1)}}
-                            className="h-10 pl-4 pr-8 text-sm rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
-                            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundPosition: 'right 0.75rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1em 1em' }}
-                        >
-                            <option value="active">Active</option>
-                            <option value="completed">Finalizate</option>
-                            <option value="suspended">Suspendate</option>
-                            <option value="all">Toate Statusurile</option>
-                        </select>
+                            onChange={(val) => { setStatusFilter(val); setCurrentPage(PAGE_ID, 1) }}
+                            searchPlaceholder="Caută status..."
+                            triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                            options={[
+                                { value: 'active', label: 'Active' },
+                                { value: 'completed', label: 'Finalizate' },
+                                { value: 'suspended', label: 'Suspendate' },
+                                { value: 'all', label: 'Toate Statusurile' },
+                            ]}
+                        />
 
                         <ViewToggle
                             viewMode={preferences.viewMode}
@@ -798,6 +802,7 @@ export default function SitesManagement() {
                                         <label htmlFor="site-client-select" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Client</label>
                                         <SearchableSelect
                                             id="site-client-select"
+                                            hideSearch={false}
                                             value={formData.client_id}
                                             onChange={(val) => setFormData({ ...formData, client_id: val })}
                                             placeholder="-- Fără client asociat --"
@@ -809,16 +814,21 @@ export default function SitesManagement() {
                                     </div>
 
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Tip Instalare</label>
-                                        <select
+                                        <label htmlFor="site-installation-type" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Tip Instalare</label>
+                                        <SearchableSelect
+                                            id="site-installation-type"
+                                            showEmptyOption={false}
+                                            allowClear={false}
                                             value={formData.installation_type}
-                                            onChange={e => setFormData({ ...formData, installation_type: e.target.value })}
-                                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
-                                        >
-                                            <option value="residential">Rezidențial</option>
-                                            <option value="commercial">Comercial</option>
-                                            <option value="industrial">Industrial</option>
-                                        </select>
+                                            onChange={(val) => setFormData({ ...formData, installation_type: val })}
+                                            searchPlaceholder="Caută tip..."
+                                            triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                            options={[
+                                                { value: 'residential', label: 'Rezidențial' },
+                                                { value: 'commercial', label: 'Comercial' },
+                                                { value: 'industrial', label: 'Industrial' },
+                                            ]}
+                                        />
                                     </div>
 
                                     <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -846,16 +856,21 @@ export default function SitesManagement() {
                                         </div>
 
                                         <div>
-                                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Status</label>
-                                            <select
+                                            <label htmlFor="site-status-select" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Status</label>
+                                            <SearchableSelect
+                                                id="site-status-select"
+                                                showEmptyOption={false}
+                                                allowClear={false}
                                                 value={formData.status}
-                                                onChange={e => setFormData({ ...formData, status: e.target.value })}
-                                                className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm"
-                                            >
-                                                <option value="active">Activ</option>
-                                                <option value="completed">Finalizat</option>
-                                                <option value="suspended">Suspendat</option>
-                                            </select>
+                                                onChange={(val) => setFormData({ ...formData, status: val })}
+                                                searchPlaceholder="Caută status..."
+                                                triggerClassName="!min-h-[40px] !py-1.5 !rounded-full"
+                                                options={[
+                                                    { value: 'active', label: 'Activ' },
+                                                    { value: 'completed', label: 'Finalizat' },
+                                                    { value: 'suspended', label: 'Suspendat' },
+                                                ]}
+                                            />
                                         </div>
                                     </div>
                                 </div>

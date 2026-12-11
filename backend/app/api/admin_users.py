@@ -535,7 +535,7 @@ def get_users(
         joinedload(User.role),
         joinedload(User.site),
         selectinload(User.evaluations),
-    )
+    ).filter(User.organization_id == current_admin.organization_id)
     
     if search:
         query = query.filter(or_(
@@ -559,10 +559,22 @@ def get_users_stats(
     current_admin: Admin = Depends(get_current_admin)
 ):
     """Get user statistics"""
-    total_users = db.query(func.count(User.id)).filter(User.is_active == True).scalar()
-    active_users = db.query(func.count(User.id)).filter(User.is_active == True).scalar()
-    inactive_users = db.query(func.count(User.id)).filter(User.is_active == False).scalar()
-    users_by_role = db.query(Role.name, func.count(User.id).label('count')).join(User).group_by(Role.name).all()
+    total_users = db.query(func.count(User.id)).filter(
+        User.organization_id == current_admin.organization_id,
+        User.is_active == True,
+    ).scalar()
+    active_users = total_users
+    inactive_users = db.query(func.count(User.id)).filter(
+        User.organization_id == current_admin.organization_id,
+        User.is_active == False,
+    ).scalar()
+    users_by_role = (
+        db.query(Role.name, func.count(User.id).label('count'))
+        .join(User)
+        .filter(User.organization_id == current_admin.organization_id)
+        .group_by(Role.name)
+        .all()
+    )
     
     return {
         "total_users": total_users,
@@ -579,6 +591,7 @@ def get_next_employee_code(
     """Get next available employee code (EMP001, EMP002, etc.)"""
     # Find all existing EMP codes and get the highest number
     existing_codes = db.query(User.employee_code).filter(
+        User.organization_id == current_admin.organization_id,
         User.employee_code.ilike("EMP%")
     ).all()
     
@@ -606,7 +619,9 @@ def export_users_excel(
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
-    users = db.query(User).join(Role).all()
+    users = db.query(User).join(Role).filter(
+        User.organization_id == current_admin.organization_id
+    ).all()
     wb = Workbook()
     ws = wb.active
     ws.title = "Angajați"
@@ -766,7 +781,10 @@ async def import_users_excel(
 
 @router.get("/{user_id}", response_model=UserResponse)
 def get_user(user_id: str, db: Session = Depends(get_db), current_admin: Admin = Depends(get_current_admin)):
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     return build_user_response(user)
@@ -859,7 +877,10 @@ def create_user(user_data: UserCreate, db: Session = Depends(get_db), current_ad
 
 @router.put("/{user_id}", response_model=UserResponse)
 def update_user(user_id: str, user_data: UserUpdate, db: Session = Depends(get_db), current_admin: Admin = Depends(get_current_admin)):
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -973,7 +994,10 @@ def update_user(user_id: str, user_data: UserUpdate, db: Session = Depends(get_d
 
 @router.post("/{user_id}/reset-pin")
 def reset_user_pin(user_id: str, pin_data: UserPinReset, db: Session = Depends(get_db), current_admin: Admin = Depends(get_current_admin)):
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     user.pin_hash = hash_pin(pin_data.new_pin)
@@ -984,7 +1008,10 @@ def reset_user_pin(user_id: str, pin_data: UserPinReset, db: Session = Depends(g
 @router.post("/{user_id}/upload-id-card")
 async def upload_id_card(user_id: str, file: UploadFile = File(...), raw_text: Optional[str] = Form(None), db: Session = Depends(get_db), current_admin: Admin = Depends(get_current_admin)):
     """Upload ID card image, run OCR extraction, and extract avatar photo"""
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -1051,7 +1078,10 @@ async def upload_id_card(user_id: str, file: UploadFile = File(...), raw_text: O
 @router.post("/{user_id}/upload-contract")
 async def upload_contract(user_id: str, file: UploadFile = File(...), db: Session = Depends(get_db), current_admin: Admin = Depends(get_current_admin)):
     """Upload employment contract (PDF/JPG) for a user"""
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -1078,7 +1108,10 @@ async def upload_contract(user_id: str, file: UploadFile = File(...), db: Sessio
 @router.delete("/{user_id}/contract")
 async def delete_contract(user_id: str, db: Session = Depends(get_db), current_admin: Admin = Depends(get_current_admin)):
     """Delete employment contract"""
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     user.contract_path = None
@@ -1114,7 +1147,10 @@ async def ocr_extract_only(file: UploadFile = File(...), raw_text: Optional[str]
 @router.delete("/{user_id}")
 def delete_user(user_id: str, hard_delete: bool = True, db: Session = Depends(get_db), current_admin: Admin = Depends(get_current_admin)):
     """Delete a user. Default is hard_delete=True (permanent deletion)"""
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -1150,7 +1186,10 @@ async def upload_avatar(
     current_admin: Admin = Depends(get_current_admin)
 ):
     """Upload avatar photo directly for a user"""
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
@@ -1177,11 +1216,14 @@ def get_user_analytics(
     import datetime
     from calendar import monthrange
 
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    today = datetime.date.today()
+    today = get_local_today()
     first_day_of_month = today.replace(day=1)
     
     # 1. ACCOMMODATION
@@ -1418,6 +1460,12 @@ def get_employee_documents(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin),
 ):
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
     docs = db.query(EmployeeDocument).filter(EmployeeDocument.user_id == user_id).order_by(EmployeeDocument.uploaded_at.desc()).all()
     return [{"id": d.id, "name": d.name, "file_path": _format_doc_url(d.file_path), "uploaded_at": d.uploaded_at} for d in docs]
 
@@ -1429,7 +1477,10 @@ async def upload_employee_document(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin),
 ):
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
         
@@ -1455,6 +1506,12 @@ def delete_employee_document(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin),
 ):
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
     doc = db.query(EmployeeDocument).filter(EmployeeDocument.id == doc_id, EmployeeDocument.user_id == user_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -1499,7 +1556,10 @@ def create_user_evaluation(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin)
 ):
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
         
@@ -1529,6 +1589,12 @@ def get_user_evaluations(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin)
 ):
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.organization_id == current_admin.organization_id,
+    ).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
     evals = db.query(UserEvaluation).filter(UserEvaluation.user_id == user_id).order_by(UserEvaluation.created_at.desc()).all()
     
     result = []

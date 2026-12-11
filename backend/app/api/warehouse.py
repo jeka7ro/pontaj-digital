@@ -9,6 +9,7 @@ from app.database import get_db
 from app.models import WarehouseItem, WarehouseTransaction, Admin, Vehicle, User, Site, ConstructionSite, MaterialRequest
 from app.api.admin_auth import get_current_admin
 from app.storage import upload_file, get_content_type
+from app.timezone import get_local_now, get_local_today
 import os
 import uuid
 
@@ -359,8 +360,7 @@ def checkout_tool(item_id: str, data: ToolCheckout, db: Session = Depends(get_db
     # update status
     db_item.current_site_id = site_id_val
     db_item.current_holder_id = user_id_val
-    from datetime import datetime
-    db_item.checked_out_at = datetime.utcnow()
+    db_item.checked_out_at = get_local_now()
 
     # create OUT transaction representing check-out
     from datetime import date as dt_date
@@ -395,8 +395,7 @@ def force_assign_tool(item_id: str, data: ToolCheckout, db: Session = Depends(ge
 
     db_item.current_site_id = site_id_val
     db_item.current_holder_id = user_id_val
-    from datetime import datetime
-    db_item.checked_out_at = datetime.utcnow()
+    db_item.checked_out_at = get_local_now()
     db_item.total_quantity = 0.0 if (site_id_val or user_id_val) else 1.0
 
     db.commit()
@@ -553,9 +552,17 @@ def get_item_accessories(item_id: str, db: Session = Depends(get_db), current_ad
         WarehouseItem.organization_id == current_admin.organization_id
     ).all()
 
-    all_users = {u.id: u.full_name for u in db.query(User).all()}
+    all_users = {
+        u.id: u.full_name for u in db.query(User).filter(
+            User.organization_id == current_admin.organization_id
+        ).all()
+    }
     from app.models import ConstructionSite
-    all_sites = {s.id: s.name for s in db.query(ConstructionSite).all()}
+    all_sites = {
+        s.id: s.name for s in db.query(ConstructionSite).filter(
+            ConstructionSite.organization_id == current_admin.organization_id
+        ).all()
+    }
 
     result = []
     for child in children:
@@ -691,7 +698,7 @@ def confirm_return(
         item_id=body.item_id,
         transaction_type="IN",
         quantity=1.0 if body.condition != "lost" else 0.0,
-        date=datetime.utcnow().date(),
+        date=get_local_today(),
         operated_by_id=str(current_admin.id),
         assigned_to_user_id=worker_id,
         site_id=returned_from_site,
@@ -715,9 +722,22 @@ def get_user_warehouse_transactions(
     ).order_by(desc(WarehouseTransaction.created_at)).all()
     
     result = []
-    # Pre-fetch items to get names
-    all_items = {i.id: i for i in db.query(WarehouseItem).all()}
-    all_users = {u.id: u for u in db.query(User).all()}
+    # Pre-fetch org-scoped items, users & admins to get names
+    all_items = {
+        i.id: i for i in db.query(WarehouseItem).filter(
+            WarehouseItem.organization_id == current_admin.organization_id
+        ).all()
+    }
+    all_users = {
+        u.id: u for u in db.query(User).filter(
+            User.organization_id == current_admin.organization_id
+        ).all()
+    }
+    all_admins = {
+        a.id: a for a in db.query(Admin).filter(
+            Admin.organization_id == current_admin.organization_id
+        ).all()
+    }
     
     for tx in transactions:
         item = all_items.get(tx.item_id)
@@ -726,7 +746,7 @@ def get_user_warehouse_transactions(
             
         operator_name = "Admin"
         if tx.operated_by_id:
-            op_user = all_users.get(tx.operated_by_id)
+            op_user = all_users.get(tx.operated_by_id) or all_admins.get(tx.operated_by_id)
             if op_user:
                 operator_name = op_user.full_name
                 

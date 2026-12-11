@@ -4,6 +4,7 @@ import { useAdminStore } from '../../store/adminStore'
 import api from '../../lib/api'
 import { useTranslation } from 'react-i18next'
 import LanguageSelector from '../../components/LanguageSelector'
+import { getTodayBerlin } from '../../lib/date'
 import {
     LayoutDashboard, Users, Building2, FileText, Settings, LogOut,
     ChevronLeft, Clock, Activity, Bell, ChevronRight, Camera, Sun, Moon, Truck, Package, Briefcase, Shield, HardHat, MessageSquareWarning, BedDouble, Wallet, PackageSearch, AlertTriangle, Megaphone, Calendar, ClipboardList, Sparkles,
@@ -63,7 +64,7 @@ export default function AdminDashboard() {
     // Fetch Birthdays
     useEffect(() => {
         const checkBirthdays = async () => {
-            const todayStr = new Date().toISOString().split('T')[0]
+            const todayStr = getTodayBerlin()
             const lastShown = localStorage.getItem('pontaj_birthday_shown_date')
             if (lastShown === todayStr) return
 

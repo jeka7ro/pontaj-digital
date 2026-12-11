@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { formatAmount, formatCurrencyMapText, sortCurrencyEntries } from './currencyUtils';
 import SearchableSelect from '../SearchableSelect';
+import api from '../../lib/api';
 
 const VehicleReportsTab = ({ vehicleId, sites = [], t }) => {
     const [loading, setLoading] = useState(false);
@@ -17,25 +18,13 @@ const VehicleReportsTab = ({ vehicleId, sites = [], t }) => {
     const fetchReport = async () => {
         setLoading(true);
         try {
-            const adminStorage = localStorage.getItem('admin-storage');
-            const token = adminStorage ? JSON.parse(adminStorage).state?.token : null;
-            const res = await fetch(`/api/admin/fleet/reports`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    month: filters.month,
-                    vehicle_id: vehicleId,
-                    site_id: filters.site_id || null,
-                    supplier: filters.supplier
-                })
+            const res = await api.post('/admin/fleet/reports', {
+                month: filters.month,
+                vehicle_id: vehicleId,
+                site_id: filters.site_id || null,
+                supplier: filters.supplier
             });
-            if (res.ok) {
-                const data = await res.json();
-                setReports(data);
-            }
+            setReports(Array.isArray(res.data) ? res.data : []);
         } catch (e) {
             console.error(e);
         } finally {
@@ -102,16 +91,17 @@ const VehicleReportsTab = ({ vehicleId, sites = [], t }) => {
 
     return (
         <div className="space-y-4">
-            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4 rounded-2xl print:hidden shadow-sm">
+            <div className="ui-inset-card p-4 rounded-2xl print:hidden">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                     <div>
                         <label htmlFor="report-month" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Lună</label>
-                        <input id="report-month" type="month" value={filters.month} onChange={e => setFilters({...filters, month: e.target.value})} className="glass-input w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100" />
+                        <input id="report-month" type="month" value={filters.month} onChange={e => setFilters({...filters, month: e.target.value})} className="glass-input w-full px-3 py-2 border border-black/[0.12] dark:border-white/[0.14] rounded-2xl bg-white dark:bg-[#2c2c2e] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--tenant-accent-soft)] focus:border-[var(--tenant-accent)]" />
                     </div>
                     <div>
                         <label htmlFor="report-site" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Șantier (Opțional)</label>
                         <SearchableSelect
                             id="report-site"
+                            hideSearch={false}
                             value={filters.site_id}
                             onChange={(val) => setFilters({ ...filters, site_id: val })}
                             placeholder="-- Toate Șantierele --"
@@ -134,10 +124,10 @@ const VehicleReportsTab = ({ vehicleId, sites = [], t }) => {
                         />
                     </div>
                     <div className="flex gap-2">
-                        <button type="button" onClick={handleExportPDF} disabled={reports.length === 0} className="flex-1 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-2xl text-sm font-semibold disabled:opacity-50 transition-colors">
+                        <button type="button" onClick={handleExportPDF} disabled={reports.length === 0} className="ui-btn-secondary flex-1 h-10 disabled:opacity-50">
                             PDF
                         </button>
-                        <button type="button" onClick={handleExportExcel} disabled={reports.length === 0} className="flex-1 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-2xl text-sm font-semibold disabled:opacity-50 transition-colors">
+                        <button type="button" onClick={handleExportExcel} disabled={reports.length === 0} className="ui-btn-secondary flex-1 h-10 disabled:opacity-50">
                             Excel
                         </button>
                     </div>
@@ -152,7 +142,7 @@ const VehicleReportsTab = ({ vehicleId, sites = [], t }) => {
                     <p>Nicio dată găsită pentru filtrele selectate.</p>
                 </div>
             ) : (
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 rounded-2xl shadow-sm print:shadow-none print:border-none print:p-0" id="report-content">
+                <div className="ui-card p-6 rounded-2xl print:shadow-none print:border-none print:p-0" id="report-content">
                     {reports.map((r, idx) => {
                         const costEntries = sortCurrencyEntries(r.costs_by_currency);
                         const costPerKmEntries = sortCurrencyEntries(r.cost_per_km_by_currency);
@@ -195,7 +185,7 @@ const VehicleReportsTab = ({ vehicleId, sites = [], t }) => {
                                     </div>
                                     <div>
                                         <p className="text-slate-500 dark:text-slate-400">Consum mediu</p>
-                                        <p className="font-semibold text-blue-600 dark:text-blue-400 tabular-nums">{formatAmount(r.avg_consumption)} L/100 km</p>
+                                        <p className="font-semibold tenant-text tabular-nums">{formatAmount(r.avg_consumption)} L/100 km</p>
                                     </div>
                                     <div>
                                         <p className="text-slate-500 dark:text-slate-400">Cost / km</p>
@@ -218,7 +208,7 @@ const VehicleReportsTab = ({ vehicleId, sites = [], t }) => {
                                             {Object.entries(r.supplier_costs).map(([sup, cost]) => {
                                                 const supCurrEntries = sortCurrencyEntries(r.supplier_costs_by_currency?.[sup]);
                                                 return (
-                                                    <div key={sup} className="flex justify-between items-center gap-3 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-2xl">
+                                                    <div key={sup} className="ui-inset-card flex justify-between items-center gap-3 p-2.5 rounded-2xl">
                                                         <span className="font-semibold text-slate-600 dark:text-slate-300">{sup}</span>
                                                         <span className="font-bold text-slate-800 dark:text-slate-100 tabular-nums text-right">
                                                             {supCurrEntries.length > 0

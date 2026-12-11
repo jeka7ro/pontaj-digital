@@ -283,17 +283,17 @@ export default function AccommodationsManagement() {
                     })
                     const allChecked = filtered.length > 0 && filtered.every(u => selectedUserIds.includes(u.id))
                     return (
-                        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowAssignModal(false)}>
-                            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh]" onClick={e => e.stopPropagation()}>
+                        <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain" onClick={() => setShowAssignModal(false)}>
+                            <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-lg flex flex-col max-h-[85vh]" onClick={e => e.stopPropagation()}>
                                 {/* Header */}
-                                <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+                                <div className="ui-sheet-header px-6 py-5 flex items-center justify-between shrink-0">
                                     <div>
-                                        <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                        <h2 className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2">
                                             <UserPlus className="w-5 h-5 text-blue-500" /> Adaugă Muncitori
                                         </h2>
-                                        <p className="text-xs text-slate-400 mt-0.5">{detailAcc.name} &middot; {available.length} disponibili &middot; <span className="text-blue-500 font-bold">{selectedUserIds.length} selectați</span></p>
+                                        <p className="text-xs text-[var(--ui-label-secondary)] mt-0.5">{detailAcc.name} &middot; {available.length} disponibili &middot; <span className="text-blue-500 font-bold">{selectedUserIds.length} selectați</span></p>
                                     </div>
-                                    <button onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" /></button>
+                                    <button type="button" aria-label="Închide" onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-xl text-slate-400 hover:text-[var(--ui-label)] transition-colors"><X className="w-5 h-5" /></button>
                                 </div>
 
                                 {/* Search + Filter + Select All */}
@@ -572,16 +572,16 @@ export default function AccommodationsManagement() {
                 })
                 const allChecked = filteredW.length > 0 && filteredW.every(u => selectedUserIds.includes(u.id))
                 return (
-                    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowAssignModal(false)}>
-                        <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh]" onClick={e => e.stopPropagation()}>
-                            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+                    <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain" onClick={() => setShowAssignModal(false)}>
+                        <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-lg flex flex-col max-h-[85vh]" onClick={e => e.stopPropagation()}>
+                            <div className="ui-sheet-header px-6 py-5 flex items-center justify-between shrink-0">
                                 <div>
-                                    <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <h2 className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2">
                                         <UserPlus className="w-5 h-5 text-blue-500" /> Adaugă Muncitori
                                     </h2>
-                                    <p className="text-xs text-slate-400 mt-0.5">{detailAcc.name} &middot; {available.length} disponibili &middot; <span className="text-blue-500 font-bold">{selectedUserIds.length} selectați</span></p>
+                                    <p className="text-xs text-[var(--ui-label-secondary)] mt-0.5">{detailAcc.name} &middot; {available.length} disponibili &middot; <span className="text-blue-500 font-bold">{selectedUserIds.length} selectați</span></p>
                                 </div>
-                                <button onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" /></button>
+                                <button type="button" aria-label="Închide" onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-xl text-slate-400 hover:text-[var(--ui-label)] transition-colors"><X className="w-5 h-5" /></button>
                             </div>
                             <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-800 shrink-0 space-y-3">
                                 <div className="flex gap-2">
@@ -672,44 +672,44 @@ function FormModal({ show, editing, form, setForm, saving, onSave, onClose }) {
     const { t } = useTranslation();
     if (!show) return null
     return (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
-            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <div className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overscroll-contain" onClick={onClose}>
+            <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="ui-sheet-header px-6 py-5 flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2">
                         <BedDouble className="w-5 h-5 text-slate-500" />
                         {editing ? 'Modifică Cazare' : 'Cazare Nouă'}
                     </h2>
-                    <button type="button" aria-label="Închide" onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" aria-hidden="true" /></button>
+                    <button type="button" aria-label="Închide" onClick={onClose} className="p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-xl text-slate-400 hover:text-[var(--ui-label)] transition-colors"><X className="w-5 h-5" aria-hidden="true" /></button>
                 </div>
                 <form onSubmit={onSave} className="p-6 space-y-4">
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Denumire *</label>
+                        <label className="block text-xs font-bold text-[var(--ui-label-secondary)] uppercase tracking-wider mb-2">Denumire *</label>
                         <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required
                             placeholder="ex: Pensiunea Florin, Ap. 2 Str. Mihai..." autoFocus
-                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm" />
+                            className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all" />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">{t('accommodations.address')}</label>
+                        <label className="block text-xs font-bold text-[var(--ui-label-secondary)] uppercase tracking-wider mb-2">{t('accommodations.address')}</label>
                         <input value={form.address} onChange={e => setForm(p => ({ ...p, address: e.target.value }))}
                             placeholder="Stradă, număr, localitate..."
-                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm" />
+                            className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all" />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Capacitate (nr. locuri)</label>
+                        <label className="block text-xs font-bold text-[var(--ui-label-secondary)] uppercase tracking-wider mb-2">Capacitate (nr. locuri)</label>
                         <input type="number" min="1" value={form.capacity} onChange={e => setForm(p => ({ ...p, capacity: e.target.value }))}
                             placeholder="ex: 6"
-                            className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm" />
+                            className="w-full px-4 h-10 text-sm rounded-full border border-[var(--ui-separator-strong)] focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all" />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Observații</label>
+                        <label className="block text-xs font-bold text-[var(--ui-label-secondary)] uppercase tracking-wider mb-2">Observații</label>
                         <textarea value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
                             placeholder="Note, informații suplimentare..." rows={3}
-                            className="w-full px-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm resize-none" />
+                            className="w-full px-4 py-3 text-sm border border-[var(--ui-separator-strong)] rounded-2xl focus:border-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all resize-none" />
                     </div>
                     <div className="flex gap-3 justify-end pt-2">
-                        <button type="button" onClick={onClose} className="px-5 h-10 rounded-full text-sm font-bold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">Anulează</button>
+                        <button type="button" onClick={onClose} className="ui-btn-secondary">Anulează</button>
                         <button type="submit" disabled={saving}
-                            className="flex items-center gap-2 px-5 h-10 rounded-full text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition-all disabled:opacity-50">
+                            className="ui-btn-primary flex items-center gap-2 disabled:opacity-50">
                             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <BedDouble className="w-4 h-4" />}
                             {editing ? 'Salvează' : 'Adaugă'}
                         </button>
@@ -723,17 +723,17 @@ function FormModal({ show, editing, form, setForm, saving, onSave, onClose }) {
 function ConfirmModal({ state, onClose }) {
     if (!state.isOpen) return null
     return (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-sm shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div className="fixed inset-0 ui-sheet-backdrop z-[100] flex items-center justify-center p-4 overscroll-contain" onClick={onClose}>
+            <div role="dialog" aria-modal="true" className="ui-sheet rounded-[22px] w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-6 text-center">
                     <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
                         <Trash2 className="w-8 h-8 text-red-600 dark:text-red-500" />
                     </div>
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{state.title}</h3>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">{state.message}</p>
+                    <h3 className="text-xl font-bold text-[var(--ui-label)] mb-2">{state.title}</h3>
+                    <p className="text-[var(--ui-label-secondary)] text-sm mb-6">{state.message}</p>
                     <div className="flex gap-3 justify-center">
-                        <button onClick={onClose} className="px-5 h-10 rounded-full text-sm font-bold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">Anulează</button>
-                        <button onClick={() => { if (state.onConfirm) state.onConfirm(); onClose() }}
+                        <button type="button" onClick={onClose} className="ui-btn-secondary">Anulează</button>
+                        <button type="button" onClick={() => { if (state.onConfirm) state.onConfirm(); onClose() }}
                             className="px-5 h-10 rounded-full text-sm font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-all">Da, Șterge</button>
                     </div>
                 </div>

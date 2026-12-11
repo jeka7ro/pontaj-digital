@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../../lib/api'
 import { useTranslation } from 'react-i18next'
+import { useUIStore } from '../../store/uiStore'
 import { Users, Plus, Search, Coffee, MapPin, Clock, CheckCircle, XCircle, Loader2, UserPlus, Trash2, Building2, RefreshCw, ChevronDown, ChevronUp, Edit3 } from 'lucide-react'
 
 export default function TeamLeaderPanel() {
     const { t } = useTranslation()
+    const { showToast } = useUIStore()
     const [teams, setTeams] = useState([])
     const [loading, setLoading] = useState(true)
     const [showCreateForm, setShowCreateForm] = useState(false)
@@ -134,7 +136,7 @@ export default function TeamLeaderPanel() {
             setShowCreateForm(false)
             fetchTeams()
         } catch (error) {
-            alert(error.response?.data?.detail || t('errors.create_team'))
+            showToast(error.response?.data?.detail || t('errors.create_team'), 'error')
         } finally {
             setCreating(false)
         }
@@ -145,7 +147,7 @@ export default function TeamLeaderPanel() {
         try {
             await api.put(`/teams/${teamId}`, { name: editName.trim() })
         } catch (e) {
-            alert(e.response?.data?.detail || 'Eroare la redenumire')
+            showToast(e.response?.data?.detail || 'Eroare la redenumire', 'error')
         }
         setEditingName(false)
         fetchTeams()
@@ -362,7 +364,7 @@ export default function TeamLeaderPanel() {
                                 <button
                                     onClick={() => { setEditingName(true); setEditName(team.name) }}
                                     className="p-1 bg-white/10 hover:bg-white/20 rounded-full transition-colors"
-                                    title="{t('common.rename')} echipa"
+                                    title={`${t('common.rename')} echipa`}
                                 >
                                     <Edit3 className="w-3.5 h-3.5" />
                                 </button>
@@ -407,7 +409,7 @@ export default function TeamLeaderPanel() {
                         <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                         <input
                             type="text"
-                            placeholder="{t('users.search_name_code')}..."
+                            placeholder={`${t('users.search_name_code')}...`}
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
                             className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
@@ -615,7 +617,7 @@ export default function TeamLeaderPanel() {
                                 <button
                                     onClick={() => handleRemoveMember(team.id, m.user_id)}
                                     className="p-2 hover:bg-red-50 text-red-400 hover:text-red-600 rounded-full transition-colors"
-                                    title="{t('teams.remove_member')}"
+                                    title={t('teams.remove_member')}
                                 >
                                     <Trash2 className="w-4 h-4" />
                                 </button>

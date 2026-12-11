@@ -106,6 +106,7 @@ def update_item(item_id: str, item: WarehouseItemUpdate, db: Session = Depends(g
     if not db_item:
         raise HTTPException(status_code=404, detail="Articolul nu a fost găsit")
         
+    had_code = bool(db_item.inventory_code)
     if item.name is not None:
         db_item.name = item.name
     if item.category is not None:
@@ -116,6 +117,8 @@ def update_item(item_id: str, item: WarehouseItemUpdate, db: Session = Depends(g
         db_item.model = item.model
     if item.inventory_code is not None:
         db_item.inventory_code = item.inventory_code
+        if item.inventory_code and not had_code and not db_item.current_holder_id and not db_item.current_site_id and not db_item.is_lost and db_item.total_quantity == 0:
+            db_item.total_quantity = 1.0
         
     db.commit()
     return {"success": True}
@@ -137,6 +140,10 @@ def delete_item(item_id: str, db: Session = Depends(get_db), current_admin: Admi
 @router.get("/warehouse/items/{item_id}/transactions")
 def get_item_transactions(item_id: str, db: Session = Depends(get_db), current_admin: Admin = Depends(get_current_admin)):
     is_admin_or_logistic(current_admin)
+
+    db_item = db.query(WarehouseItem).filter(WarehouseItem.id == item_id, WarehouseItem.organization_id == current_admin.organization_id).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Articolul nu a fost găsit")
     
     transactions = db.query(WarehouseTransaction).filter(WarehouseTransaction.item_id == item_id).order_by(desc(WarehouseTransaction.created_at)).all()
     
@@ -247,13 +254,14 @@ def delete_transaction(tx_id: str, db: Session = Depends(get_db), current_admin:
     if not tx:
         raise HTTPException(status_code=404, detail="Tranzacția nu a fost găsită")
         
-    db_item = db.query(WarehouseItem).filter(WarehouseItem.id == tx.item_id).first()
-    if db_item:
-        if tx.transaction_type == "IN":
-            if not (tx.site_id and not db_item.inventory_code):
-                db_item.total_quantity -= tx.quantity
-        else:
-            db_item.total_quantity += tx.quantity
+    db_item = db.query(WarehouseItem).filter(WarehouseItem.id == tx.item_id, WarehouseItem.organization_id == current_admin.organization_id).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Articolul nu a fost găsit")
+    if tx.transaction_type == "IN":
+        if not (tx.site_id and not db_item.inventory_code):
+            db_item.total_quantity -= tx.quantity
+    else:
+        db_item.total_quantity += tx.quantity
             
     db.delete(tx)
     db.commit()
@@ -279,7 +287,7 @@ async def edit_transaction(
     if not tx:
         raise HTTPException(status_code=404, detail="Tranzacția nu a fost găsită")
         
-    db_item = db.query(WarehouseItem).filter(WarehouseItem.id == tx.item_id).first()
+    db_item = db.query(WarehouseItem).filter(WarehouseItem.id == tx.item_id, WarehouseItem.organization_id == current_admin.organization_id).first()
     if not db_item:
         raise HTTPException(status_code=404, detail="Articolul nu a fost găsit")
 

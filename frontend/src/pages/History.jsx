@@ -32,7 +32,7 @@ export default function History() {
 
     const fetchHistoryDates = useCallback(async () => {
         try {
-            const res = await api.get('/timesheets/my-history-dates')
+            const res = await api.get('/timesheets/my-dates')
             setHistoryDates(res.data?.dates || [])
         } catch (e) { console.error(e) }
     }, [])

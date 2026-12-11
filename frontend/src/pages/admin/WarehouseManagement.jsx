@@ -71,68 +71,6 @@ const MultiSelectDropdown = ({ options, selectedIds, onChange, placeholder, sear
     )
 }
 
-const SingleSelectDropdown = ({ options, selectedId, onChange, placeholder, searchPlaceholder, displayFn }) => {
-    const { t } = useTranslation()
-    const [isOpen, setIsOpen] = useState(false)
-    const [search, setSearch] = useState('')
-    const wrapperRef = useRef(null)
-
-    useEffect(() => {
-        const handleClickOutside = (event) => {
-            if (wrapperRef.current && !wrapperRef.current.contains(event.target)) setIsOpen(false)
-        }
-        document.addEventListener('mousedown', handleClickOutside)
-        return () => document.removeEventListener('mousedown', handleClickOutside)
-    }, [])
-
-    // Reset search when closed
-    useEffect(() => {
-        if (!isOpen) setSearch('')
-    }, [isOpen])
-
-    const filtered = options.filter(o => displayFn(o).toLowerCase().includes(search.toLowerCase()))
-    const selectedOption = options.find(o => o.id === selectedId)
-
-    return (
-        <div ref={wrapperRef} className="relative w-full">
-            <button type="button" onClick={() => setIsOpen(!isOpen)} className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm flex items-center justify-between">
-                <span className="truncate">{selectedOption ? displayFn(selectedOption) : <span className="text-slate-400">{placeholder}</span>}</span>
-                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-            </button>
-            
-            {isOpen && (
-                <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden flex flex-col">
-                    <div className="p-2 border-b border-slate-100 dark:border-slate-800 shrink-0">
-                        <div className="relative">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                            <input 
-                                type="text" autoFocus 
-                                value={search} onChange={e => setSearch(e.target.value)} 
-                                placeholder={searchPlaceholder}
-                                className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                        </div>
-                    </div>
-                    <div className="max-h-48 overflow-y-auto p-1 custom-scrollbar">
-                        <div 
-                            onClick={() => { onChange(''); setIsOpen(false) }} 
-                            className={`flex items-center px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full cursor-pointer text-sm mb-1 ${!selectedId ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30' : ''}`}
-                        >
-                            <span className="truncate">{placeholder}</span>
-                        </div>
-                        {filtered.map(o => (
-                            <div key={o.id} onClick={() => { onChange(o.id); setIsOpen(false) }} className={`flex items-center px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full cursor-pointer text-sm ${selectedId === o.id ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 font-medium' : ''}`}>
-                                <span className="truncate">{displayFn(o)}</span>
-                            </div>
-                        ))}
-                        {filtered.length === 0 && <div className="p-3 text-center text-xs text-slate-500">{t('warehouse.no_results')}</div>}
-                    </div>
-                </div>
-            )}
-        </div>
-    )
-}
-
 const unitOptions = [
     { id: 'buc', name: 'buc (Bucăți)' },
     { id: 'L', name: 'L (Litri)' },
@@ -194,7 +132,7 @@ export default function WarehouseManagement() {
     const [isScannerOpen, setIsScannerOpen] = useState(false)
 
     // Form states
-    const [itemForm, setItemForm] = useState({ name: '', unit: '', model: '', inventory_code: '', site_id: '' })
+    const [itemForm, setItemForm] = useState({ name: '', category: 'SCULE', unit: 'buc', model: '', inventory_code: '', site_id: '' })
     const [txForm, setTxForm] = useState({ quantity: '', date: new Date().toISOString().split('T')[0], assigned_to_user_ids: [], assigned_to_vehicle_ids: [], site_id: '', notes: '', file: null })
 
     // Transactions History Modal
@@ -361,25 +299,61 @@ export default function WarehouseManagement() {
 
     const [isSubmittingItem, setIsSubmittingItem] = useState(false)
 
+    useEffect(() => {
+        if (!showItemModal && !toolModal.isOpen) return
+        const onKeyDown = (e) => {
+            if (e.key !== 'Escape') return
+            if (showItemModal) setShowItemModal(false)
+            if (toolModal.isOpen) setToolModal(prev => ({ ...prev, isOpen: false }))
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [showItemModal, toolModal.isOpen])
+
     const handleSaveItem = async (e) => {
         e.preventDefault()
         if (isSubmittingItem) return
+        const cleanName = itemForm.name?.trim()
+        if (!cleanName) {
+            showToast('Introdu numele articolului', 'error')
+            return
+        }
+        if (!itemForm.unit) {
+            showToast('Selectează unitatea de măsură', 'error')
+            return
+        }
+        const targetCategory = itemForm.category && itemForm.category !== 'TOATE'
+            ? itemForm.category
+            : (activeTab !== 'TOATE' ? activeTab : 'SCULE')
+        const cleanModel = itemForm.model?.trim()
+        const cleanCode = itemForm.inventory_code?.trim()
         try {
             setIsSubmittingItem(true)
-            const payload = { ...itemForm, category: activeTab }
-            // Clean up empty strings for optional fields
-            if (!payload.model) delete payload.model
-            if (!payload.inventory_code) delete payload.inventory_code
-            
+            const payload = {
+                name: cleanName,
+                category: targetCategory,
+                unit: targetCategory === 'COMBUSTIBIL' ? 'L' : itemForm.unit,
+            }
+            if (targetCategory === 'SCULE') {
+                if (cleanModel) payload.model = cleanModel
+                if (cleanCode) payload.inventory_code = cleanCode
+            }
+
             if (selectedItem) {
-                await api.put(`/warehouse/items/${selectedItem.id}`, { name: itemForm.name, unit: itemForm.unit, model: itemForm.model, inventory_code: itemForm.inventory_code })
+                await api.put(`/warehouse/items/${selectedItem.id}`, {
+                    name: payload.name,
+                    category: targetCategory,
+                    unit: payload.unit,
+                    model: targetCategory === 'SCULE' ? (cleanModel || '') : '',
+                    inventory_code: targetCategory === 'SCULE' ? (cleanCode || '') : '',
+                })
                 showToast('Articol actualizat', 'success')
             } else {
                 const res = await api.post('/warehouse/items', payload)
                 const newItemId = res.data?.id
-                
+
                 if (itemForm.site_id && payload.inventory_code && newItemId) {
-                    // Dacă e Sculă (are inventory_code) și utilizatorul are un șantier selectat, o trimitem automat pe acel șantier
+                    // Dacă e Sculă (are serie/inventory_code) și utilizatorul are un șantier selectat, o trimitem automat pe acel șantier
                     await api.post(`/warehouse/items/${newItemId}/force-assign`, {
                         site_id: itemForm.site_id,
                         date: new Date().toISOString().split('T')[0]
@@ -394,7 +368,11 @@ export default function WarehouseManagement() {
                 }
             }
             setShowItemModal(false)
-            fetchItems()
+            if (activeTab !== 'TOATE' && activeTab !== targetCategory) {
+                setActiveTab(targetCategory)
+            } else {
+                fetchItems()
+            }
             fetchSites()
         } catch (error) {
             showToast('Eroare la salvare', 'error')
@@ -595,7 +573,9 @@ export default function WarehouseManagement() {
     const handleExportExcel = () => {
         const dataToExport = filteredItems.map(item => ({
             'Articol': item.name,
-            'Categorie': activeTab,
+            'Categorie': item.category || (activeTab !== 'TOATE' ? activeTab : ''),
+            'Model': item.model || '',
+            'Serie / Cod Inventar': item.inventory_code || '',
             'Stoc Curent': item.total_quantity,
             'Unitate de Măsură': item.unit
         }))
@@ -876,10 +856,14 @@ export default function WarehouseManagement() {
                                                     setShowAssignPanel(false)
                                                     setHistoryItem(prev => ({
                                                         ...prev,
+                                                        current_holder_id: assignUserId || null,
+                                                        current_site_id: assignSiteId || null,
                                                         current_holder_name: users.find(u => u.id === assignUserId)?.full_name || null,
                                                         current_site_name: allSites.find(s => s.id === assignSiteId)?.name || null,
                                                         total_quantity: (assignUserId || assignSiteId) ? 0 : 1
                                                     }))
+                                                    fetchItems()
+                                                    fetchSites()
                                                 } catch(e) {
                                                     showToast('Eroare la actualizare', 'error')
                                                 }
@@ -1121,7 +1105,20 @@ export default function WarehouseManagement() {
                                 <ScanLine className="w-4 h-4" /> Scanează QR
                             </button>
                             <button
-                                onClick={() => { setItemForm({ name: '', unit: activeTab === 'COMBUSTIBIL' ? 'L' : (activeTab === 'SCULE' ? 'buc' : ''), model: '', inventory_code: '', site_id: selectedSite || '' }); setSelectedItem(null); setShowItemModal(true); }}
+                                type="button"
+                                onClick={() => {
+                                    const defaultCat = activeTab !== 'TOATE' ? activeTab : 'SCULE'
+                                    setItemForm({
+                                        name: '',
+                                        category: defaultCat,
+                                        unit: defaultCat === 'COMBUSTIBIL' ? 'L' : (defaultCat === 'SCULE' ? 'buc' : ''),
+                                        model: '',
+                                        inventory_code: '',
+                                        site_id: selectedSite || ''
+                                    })
+                                    setSelectedItem(null)
+                                    setShowItemModal(true)
+                                }}
                                 className="flex items-center gap-1.5 px-5 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap"
                             >
                                 <Plus className="w-4 h-4" />
@@ -1178,13 +1175,13 @@ export default function WarehouseManagement() {
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                             {loading ? (
                                 <tr>
-                                    <td colSpan="7" className="px-4 py-8 text-center text-slate-500">
+                                    <td colSpan="8" className="px-4 py-8 text-center text-slate-500">
                                         <Loader2 className="w-6 h-6 animate-spin mx-auto" />
                                     </td>
                                 </tr>
                             ) : paginatedItems.length === 0 ? (
                                 <tr>
-                                    <td colSpan="7" className="px-4 py-8 text-center text-slate-500">
+                                    <td colSpan="8" className="px-4 py-8 text-center text-slate-500">
                                         Nu s-au găsit articole.
                                     </td>
                                 </tr>
@@ -1340,7 +1337,20 @@ export default function WarehouseManagement() {
                                                         </button>
                                                     </>
                                                 )}
-                                                <button onClick={(e) => { e.stopPropagation(); setSelectedItem(item); setItemForm({ name: item.name, unit: item.unit, model: item.model || '', inventory_code: item.inventory_code || '', site_id: item.site_id || '' }); setShowItemModal(true); }} className="flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors" title="Modifică articol">
+                                                <button type="button" onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    const itemCat = item.category && item.category !== 'TOATE' ? item.category : (activeTab !== 'TOATE' ? activeTab : 'SCULE');
+                                                    setSelectedItem(item);
+                                                    setItemForm({
+                                                        name: item.name,
+                                                        category: itemCat,
+                                                        unit: item.unit || (itemCat === 'COMBUSTIBIL' ? 'L' : (itemCat === 'SCULE' ? 'buc' : '')),
+                                                        model: item.model || '',
+                                                        inventory_code: item.inventory_code || '',
+                                                        site_id: item.current_site_id || item.site_id || ''
+                                                    });
+                                                    setShowItemModal(true);
+                                                }} className="flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors" title="Modifică articol" aria-label="Modifică articol">
                                                     <Edit2 className="w-4 h-4" />
                                                 </button>
                                                 <button onClick={(e) => { e.stopPropagation(); handleDeleteItem(item.id); }} className="flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-800 transition-colors" title="Șterge articol">
@@ -1427,64 +1437,89 @@ export default function WarehouseManagement() {
 
             {/* TOOL CHECK-OUT MODAL */}
             {toolModal.isOpen && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-sm shadow-xl border border-slate-200 dark:border-slate-800 transform scale-100 opacity-100 transition-all flex flex-col">
-                        <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                Repartizare pe Șantier
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="wh-tool-checkout-title"
+                    onClick={() => setToolModal(prev => ({ ...prev, isOpen: false }))}
+                    className="fixed inset-0 ui-sheet-backdrop z-[100] flex items-center justify-center p-4 overflow-y-auto overscroll-contain"
+                >
+                    <div
+                        onClick={e => e.stopPropagation()}
+                        className="ui-sheet w-full max-w-sm flex flex-col overflow-hidden my-auto"
+                    >
+                        <div className="ui-sheet-header px-6 py-4 flex items-center justify-between">
+                            <h2 id="wh-tool-checkout-title" className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2 min-w-0">
+                                <span className="truncate">Repartizare pe Șantier</span>
                             </h2>
-                            <button onClick={() => setToolModal({ ...toolModal, isOpen: false })} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                                <X className="w-5 h-5" />
+                            <button
+                                type="button"
+                                aria-label="Închide"
+                                onClick={() => setToolModal(prev => ({ ...prev, isOpen: false }))}
+                                className="w-9 h-9 flex items-center justify-center text-[var(--ui-label-tertiary)] hover:text-[var(--ui-label)] rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors shrink-0"
+                            >
+                                <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
                         <div className="p-6">
-                            <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-4">{toolModal.item?.name} ({toolModal.item?.inventory_code})</p>
+                            <p className="text-sm font-medium text-[var(--ui-label-secondary)] mb-4">
+                                {toolModal.item?.name}{toolModal.item?.inventory_code ? ` (${toolModal.item.inventory_code})` : ''}
+                            </p>
                             <form onSubmit={handleCheckOut} className="space-y-4">
                                 <div className="space-y-4">
-                                    {/* Searchable Site Select using SingleSelectDropdown */}
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Șantier Destinație (Opțional)</label>
-                                        <SingleSelectDropdown
-                                            options={sites}
-                                            selectedId={toolModal.siteId}
-                                            onChange={val => setToolModal({ ...toolModal, siteId: val })}
+                                        <label htmlFor="wh-checkout-site" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Șantier Destinație (Opțional)</label>
+                                        <SearchableSelect
+                                            id="wh-checkout-site"
+                                            value={toolModal.siteId}
+                                            emptyLabel="Nu asocia cu șantier..."
                                             placeholder="Nu asocia cu șantier..."
                                             searchPlaceholder="Caută șantier..."
-                                            displayFn={s => s.name}
+                                            onChange={val => setToolModal(prev => ({ ...prev, siteId: val }))}
+                                            options={sites.map(s => ({ value: s.id, label: s.name }))}
+                                            triggerClassName="!rounded-full !min-h-[44px] sm:!min-h-[40px]"
                                         />
                                     </div>
 
-                                    {/* Searchable User Select using SingleSelectDropdown */}
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Angajat / Persoană (Opțional)</label>
-                                        <SingleSelectDropdown
-                                            options={users}
-                                            selectedId={toolModal.userId}
-                                            onChange={val => setToolModal({ ...toolModal, userId: val })}
+                                        <label htmlFor="wh-checkout-user" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Angajat / Persoană (Opțional)</label>
+                                        <SearchableSelect
+                                            id="wh-checkout-user"
+                                            value={toolModal.userId}
+                                            emptyLabel="Nu asocia cu angajat..."
                                             placeholder="Nu asocia cu angajat..."
                                             searchPlaceholder="Caută angajat..."
-                                            displayFn={u => `${u.full_name}${u.employee_code ? ` (${u.employee_code})` : ''}`}
+                                            onChange={val => setToolModal(prev => ({ ...prev, userId: val }))}
+                                            options={users.map(u => ({ value: u.id, label: u.full_name, subLabel: u.employee_code }))}
+                                            triggerClassName="!rounded-full !min-h-[44px] sm:!min-h-[40px]"
                                         />
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Data Repartizare</label>
-                                    <input type="date" required value={toolModal.date} onChange={e => setToolModal({ ...toolModal, date: e.target.value })} className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm" />
+                                    <label htmlFor="wh-checkout-date" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Data Repartizare</label>
+                                    <input
+                                        id="wh-checkout-date"
+                                        type="date"
+                                        required
+                                        value={toolModal.date}
+                                        onChange={e => setToolModal(prev => ({ ...prev, date: e.target.value }))}
+                                        className="w-full px-4 min-h-[44px] sm:min-h-[40px] text-base sm:text-sm rounded-full border border-[var(--ui-separator-strong)] focus:ring-2 focus:ring-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all shadow-sm"
+                                    />
                                 </div>
-                                <div className="flex gap-3 justify-end pt-4 mt-2">
+                                <div className="flex gap-3 justify-end pt-4 mt-2 border-t border-[var(--ui-separator)]">
                                     <button
                                         type="button"
-                                        onClick={() => setToolModal({ ...toolModal, isOpen: false })}
-                                        className="px-5 h-10 rounded-full text-sm font-bold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
+                                        onClick={() => setToolModal(prev => ({ ...prev, isOpen: false }))}
+                                        className="ui-btn-secondary min-h-[44px] sm:min-h-[38px] px-5"
                                     >
                                         Anulează
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={isSubmittingTool}
-                                        className="px-5 h-10 rounded-full text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition-all disabled:opacity-50"
+                                        className="ui-btn-primary min-h-[44px] sm:min-h-[38px] px-5 disabled:opacity-50"
                                     >
-                                        {isSubmittingTool ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Confirmă Predarea'}
+                                        {isSubmittingTool ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : 'Confirmă Predarea'}
                                     </button>
                                 </div>
                             </form>
@@ -1495,68 +1530,128 @@ export default function WarehouseManagement() {
 
             {/* ITEM MODAL */}
             {showItemModal && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-xl border border-slate-200 dark:border-slate-800 flex flex-col">
-                        <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <Package className="w-5 h-5 text-slate-500" />
-                                {selectedItem ? 'Modifică Articol' : t('warehouse.add_new_item')}
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="wh-item-modal-title"
+                    onClick={() => setShowItemModal(false)}
+                    className="fixed inset-0 ui-sheet-backdrop z-50 flex items-center justify-center p-4 overflow-y-auto overscroll-contain"
+                >
+                    <div
+                        onClick={e => e.stopPropagation()}
+                        className="ui-sheet w-full max-w-md flex flex-col overflow-hidden my-auto"
+                    >
+                        <div className="ui-sheet-header px-6 py-4 flex items-center justify-between">
+                            <h2 id="wh-item-modal-title" className="text-lg font-bold text-[var(--ui-label)] flex items-center gap-2 min-w-0">
+                                <Package className="w-5 h-5 text-[var(--ui-label-secondary)] shrink-0" aria-hidden="true" />
+                                <span className="truncate">{selectedItem ? 'Modifică Articol' : t('warehouse.add_new_item')}</span>
                             </h2>
-                            <button onClick={() => setShowItemModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                                <X className="w-5 h-5" />
+                            <button
+                                type="button"
+                                aria-label="Închide"
+                                onClick={() => setShowItemModal(false)}
+                                className="w-9 h-9 flex items-center justify-center text-[var(--ui-label-tertiary)] hover:text-[var(--ui-label)] rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors shrink-0"
+                            >
+                                <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </div>
-                        <div className="p-6 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-2xl">
+                        <div className="p-6">
                             <form onSubmit={handleSaveItem} className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">{t('warehouse.item_name')}</label>
-                                    <input type="text" required value={itemForm.name} onChange={e => setItemForm({ ...itemForm, name: e.target.value })} className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm" />
+                                    <label htmlFor="wh-item-category" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Categorie</label>
+                                    <SearchableSelect
+                                        id="wh-item-category"
+                                        value={itemForm.category}
+                                        hideSearch
+                                        showEmptyOption={false}
+                                        onChange={val => setItemForm(prev => ({
+                                            ...prev,
+                                            category: val,
+                                            unit: val === 'COMBUSTIBIL' ? 'L' : (val === 'SCULE' && (!prev.unit || prev.unit === 'L') ? 'buc' : prev.unit)
+                                        }))}
+                                        options={getCategories(t).filter(c => c.id !== 'TOATE').map(c => ({ value: c.id, label: c.label }))}
+                                        triggerClassName="!rounded-full !min-h-[44px] sm:!min-h-[40px]"
+                                    />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">{t('warehouse.unit_of_measure')}</label>
-                                    <div className={activeTab === 'COMBUSTIBIL' ? 'opacity-70 pointer-events-none' : ''}>
-                                        <SingleSelectDropdown
-                                            options={activeTab === 'COMBUSTIBIL' ? [{id: 'L', name: 'L (Litri)'}] : unitOptions}
-                                            selectedId={itemForm.unit}
-                                            onChange={val => setItemForm({ ...itemForm, unit: val })}
-                                            placeholder="Alege unitatea..."
-                                            searchPlaceholder="Caută..."
-                                            displayFn={o => o.name}
-                                        />
-                                    </div>
+                                    <label htmlFor="wh-item-name" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">{t('warehouse.item_name')}</label>
+                                    <input
+                                        id="wh-item-name"
+                                        type="text"
+                                        required
+                                        value={itemForm.name}
+                                        onChange={e => setItemForm({ ...itemForm, name: e.target.value })}
+                                        placeholder="ex. Cheie de impact Milwaukee"
+                                        className="w-full px-4 min-h-[44px] sm:min-h-[40px] text-base sm:text-sm rounded-full border border-[var(--ui-separator-strong)] focus:ring-2 focus:ring-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all shadow-sm"
+                                    />
                                 </div>
-                                
-                                {activeTab === 'SCULE' && (
+                                <div>
+                                    <label htmlFor="wh-item-unit" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">{t('warehouse.unit_of_measure')}</label>
+                                    <SearchableSelect
+                                        id="wh-item-unit"
+                                        value={itemForm.category === 'COMBUSTIBIL' ? 'L' : itemForm.unit}
+                                        disabled={itemForm.category === 'COMBUSTIBIL'}
+                                        showEmptyOption={false}
+                                        placeholder="Alege unitatea..."
+                                        searchPlaceholder="Caută unitate..."
+                                        onChange={val => setItemForm({ ...itemForm, unit: val })}
+                                        options={(itemForm.category === 'COMBUSTIBIL' ? [{ id: 'L', name: 'L (Litri)' }] : unitOptions).map(o => ({ value: o.id, label: o.name }))}
+                                        triggerClassName="!rounded-full !min-h-[44px] sm:!min-h-[40px]"
+                                    />
+                                </div>
+
+                                {itemForm.category === 'SCULE' && (
                                     <>
                                         <div>
-                                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Model (Opțional)</label>
-                                            <input type="text" value={itemForm.model} onChange={e => setItemForm({ ...itemForm, model: e.target.value })} placeholder="ex. GSB 18V-110 C" className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm" />
+                                            <label htmlFor="wh-item-model" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Model (Opțional)</label>
+                                            <input
+                                                id="wh-item-model"
+                                                type="text"
+                                                value={itemForm.model}
+                                                onChange={e => setItemForm({ ...itemForm, model: e.target.value })}
+                                                placeholder="ex. M18 FIW 2F12"
+                                                autoCorrect="off"
+                                                spellCheck={false}
+                                                className="w-full px-4 min-h-[44px] sm:min-h-[40px] text-base sm:text-sm rounded-full border border-[var(--ui-separator-strong)] focus:ring-2 focus:ring-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all shadow-sm"
+                                            />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Cod Inventar (Opțional)</label>
-                                            <input type="text" value={itemForm.inventory_code} onChange={e => setItemForm({ ...itemForm, inventory_code: e.target.value })} placeholder="ex. INV-001" className="w-full px-4 h-10 text-sm rounded-full border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none transition-all shadow-sm" />
+                                            <label htmlFor="wh-item-code" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Serie / Cod Inventar (Opțional)</label>
+                                            <input
+                                                id="wh-item-code"
+                                                type="text"
+                                                value={itemForm.inventory_code}
+                                                onChange={e => setItemForm({ ...itemForm, inventory_code: e.target.value })}
+                                                placeholder="ex. 0015-99-C202S sau INV-001"
+                                                autoCorrect="off"
+                                                autoCapitalize="none"
+                                                spellCheck={false}
+                                                className="w-full px-4 min-h-[44px] sm:min-h-[40px] text-base sm:text-sm tabular-nums rounded-full border border-[var(--ui-separator-strong)] focus:ring-2 focus:ring-[var(--tenant-accent)] bg-[var(--ui-surface)] text-[var(--ui-label)] outline-none transition-all shadow-sm"
+                                            />
                                         </div>
                                     </>
                                 )}
-                                
+
                                 {!selectedItem && (
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 ml-1">Alocă direct pe Șantier (Opțional)</label>
-                                        <SingleSelectDropdown
-                                            options={allSites}
-                                            selectedId={itemForm.site_id}
-                                            onChange={val => setItemForm({ ...itemForm, site_id: val })}
+                                        <label htmlFor="wh-item-site" className="block text-sm font-medium text-[var(--ui-label-secondary)] mb-1 ml-1">Alocă direct pe Șantier (Opțional)</label>
+                                        <SearchableSelect
+                                            id="wh-item-site"
+                                            value={itemForm.site_id}
+                                            emptyLabel="— Nu (Magazia Generală) —"
                                             placeholder="— Nu (Magazia Generală) —"
                                             searchPlaceholder="Caută șantier..."
-                                            displayFn={s => s.name}
+                                            onChange={val => setItemForm({ ...itemForm, site_id: val })}
+                                            options={allSites.map(s => ({ value: s.id, label: s.name }))}
+                                            triggerClassName="!rounded-full !min-h-[44px] sm:!min-h-[40px]"
                                         />
                                     </div>
                                 )}
-                                
-                                <div className="flex justify-end gap-3 pt-6 mt-6 border-t border-slate-200 dark:border-slate-800">
-                                    <button type="button" onClick={() => setShowItemModal(false)} className="px-5 h-10 text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-full transition-colors bg-slate-100 dark:bg-slate-800/50">Anulează</button>
-                                    <button type="submit" className="px-5 h-10 bg-blue-500 hover:bg-blue-600 text-white rounded-full text-sm font-bold shadow-sm shadow-blue-500/20 transition-all flex items-center gap-2">
-                                        <Save className="w-4 h-4" />
+
+                                <div className="flex justify-end gap-3 pt-5 mt-5 border-t border-[var(--ui-separator)]">
+                                    <button type="button" onClick={() => setShowItemModal(false)} className="ui-btn-secondary min-h-[44px] sm:min-h-[38px] px-5">Anulează</button>
+                                    <button type="submit" disabled={isSubmittingItem} className="ui-btn-primary min-h-[44px] sm:min-h-[38px] px-5">
+                                        {isSubmittingItem ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Save className="w-4 h-4" aria-hidden="true" />}
                                         Salvează
                                     </button>
                                 </div>

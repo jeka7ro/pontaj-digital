@@ -95,16 +95,19 @@ export default function SearchableSelect({
         }
         const handleEscape = (event) => {
             if (event.key === 'Escape') {
+                event.preventDefault()
+                event.stopPropagation()
+                event.stopImmediatePropagation()
                 setIsOpen(false)
                 setSearch('')
                 triggerRef.current?.focus()
             }
         }
         document.addEventListener('mousedown', handleOutside)
-        document.addEventListener('keydown', handleEscape)
+        document.addEventListener('keydown', handleEscape, true)
         return () => {
             document.removeEventListener('mousedown', handleOutside)
-            document.removeEventListener('keydown', handleEscape)
+            document.removeEventListener('keydown', handleEscape, true)
         }
     }, [isOpen])
 

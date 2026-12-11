@@ -101,7 +101,13 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
     }
 
     return (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden rounded-3xl">
+        <div className={vehicleId ? '' : 'p-4 md:p-8 max-w-7xl mx-auto'}>
+            {!vehicleId && (
+                <div className="mb-5">
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Curățenie Auto</h1>
+                </div>
+            )}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden rounded-3xl">
             {!vehicleId && (
                 <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700/50">
                     <div className="relative w-full sm:w-64">
@@ -386,6 +392,7 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
                     </div>
                 </div>
             )}
+            </div>
         </div>
     );
 }

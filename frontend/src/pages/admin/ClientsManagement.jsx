@@ -164,7 +164,7 @@ export default function ClientsManagement() {
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end overflow-x-auto custom-scrollbar pb-1 sm:pb-0">
+                    <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end overflow-x-auto hide-scrollbar pb-1 sm:pb-0">
                         <button
                             onClick={() => handleOpenModal()}
                             className="flex items-center gap-1.5 px-5 h-10 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap"

@@ -13,12 +13,12 @@ import PayrollInsightsTab from '../../components/payroll/PayrollInsightsTab'
 const TABS = [
     { id: 'centralizator', label: 'Toți angajații', icon: Coins },
     { id: 'matrix', label: 'Pontaj zilnic', icon: CalendarDays },
-    { id: 'tesa', label: 'TESA · Birou', icon: Briefcase },
+    { id: 'tesa', label: 'TESA', icon: Briefcase },
     { id: 'rapid', label: 'Pontaj rapid', icon: Zap },
     { id: 'verify', label: 'Verifică luna', icon: ShieldCheck },
     { id: 'timebank', label: 'Bancă de timp', icon: Clock },
     { id: 'annual', label: 'Rapoarte anuale', icon: BarChart3 },
-    { id: 'history', label: 'Istoric modificări', icon: History },
+    { id: 'history', label: 'Istoric', icon: History },
 ]
 
 export default function PayrollPage() {
@@ -311,8 +311,8 @@ export default function PayrollPage() {
             </div>
 
             {/* Sub-Navigation Pills */}
-            <div className="overflow-x-auto hide-scrollbar pb-1">
-                <div className="ui-segmented">
+            <div className="max-w-full overflow-x-auto hide-scrollbar pb-1">
+                <div className="ui-segmented" role="tablist" aria-label="Secțiuni Salarizare și Pontaj">
                     {TABS.map((tab) => {
                         const Icon = tab.icon
                         const active = activeTab === tab.id
@@ -320,8 +320,10 @@ export default function PayrollPage() {
                             <button
                                 key={tab.id}
                                 type="button"
+                                role="tab"
+                                aria-selected={active}
                                 onClick={() => setActiveTab(tab.id)}
-                                className={`ui-segment ${active ? 'ui-segment-active' : ''}`}
+                                className={`ui-segment !px-2.5 ${active ? 'ui-segment-active' : ''}`}
                             >
                                 <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                                 {tab.label}

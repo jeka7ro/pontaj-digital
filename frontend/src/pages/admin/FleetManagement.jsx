@@ -699,7 +699,7 @@ export default function FleetManagement() {
             </div>
             {/* Main Tabs */}
             <div className="flex items-center justify-end mb-5">
-                <div className="flex bg-[var(--ui-surface-subtle)] p-1.5 rounded-full w-fit border border-[var(--ui-separator)] overflow-x-auto max-w-full">
+                <div className="flex bg-[var(--ui-surface-subtle)] p-1.5 rounded-full w-fit border border-[var(--ui-separator)] overflow-x-auto hide-scrollbar max-w-full">
                     <button
                         type="button"
                         onClick={() => setMainTab('cars')}
@@ -937,7 +937,7 @@ export default function FleetManagement() {
                         </div>
 
                         {/* Tabs */}
-                        <div className="flex px-6 pt-2 border-b border-[var(--ui-separator)] overflow-x-auto shrink-0 bg-[var(--ui-surface)]">
+                        <div className="flex px-6 pt-2 border-b border-[var(--ui-separator)] overflow-x-auto hide-scrollbar shrink-0 bg-[var(--ui-surface)]">
                             {[
                                 { key: 'info', label: 'Informații' },
                                 { key: 'fuel', label: 'Alimentări' },

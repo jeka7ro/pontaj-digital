@@ -1091,7 +1091,7 @@ export default function WarehouseManagement() {
                             )}
                         </div>
 
-                        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end overflow-x-auto custom-scrollbar pb-1 sm:pb-0 shrink-0">
+                        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end overflow-x-auto hide-scrollbar pb-1 sm:pb-0 shrink-0">
                             <button
                                 onClick={handleExportExcel}
                                 className="flex items-center gap-1.5 px-5 h-10 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap"
@@ -1128,7 +1128,7 @@ export default function WarehouseManagement() {
                         </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 w-full overflow-x-auto custom-scrollbar pb-1 sm:pb-0">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 w-full overflow-x-auto hide-scrollbar pb-1 sm:pb-0">
                         <div className="flex bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-full shadow-inner shrink-0">
                             {getCategories(t).map(cat => (
                                 <button

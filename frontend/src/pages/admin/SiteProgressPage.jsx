@@ -173,9 +173,9 @@ export default function SiteProgressPage() {
     return (
         <div className="w-full space-y-5">
             {/* Top Selector + Segmented Tab Strip */}
-            <div className="ui-card p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-                <div className="flex flex-wrap items-center gap-3 min-w-0">
-                    <label htmlFor="site-progress-select" className="text-xs font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)]">
+            <div className="ui-card p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3.5">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 min-w-0">
+                    <label htmlFor="site-progress-select" className="text-xs font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)] whitespace-nowrap shrink-0">
                         Șantier activ
                     </label>
                     <SearchableSelect
@@ -195,24 +195,26 @@ export default function SiteProgressPage() {
                     />
                 </div>
 
-                <div className="ui-segmented overflow-x-auto max-w-full" role="tablist" aria-label="Secțiuni Rapoarte Șantier">
-                    {TABS.map((t) => {
-                        const Icon = t.icon
-                        const active = activeTab === t.id
-                        return (
-                            <button
-                                key={t.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={active}
-                                onClick={() => setActiveTab(t.id)}
-                                className={`ui-segment whitespace-nowrap inline-flex items-center gap-1.5 ${active ? 'ui-segment-active' : ''}`}
-                            >
-                                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>{t.label}</span>
-                            </button>
-                        )
-                    })}
+                <div className="max-w-full overflow-x-auto hide-scrollbar shrink-0">
+                    <div className="ui-segmented" role="tablist" aria-label="Secțiuni Rapoarte Șantier">
+                        {TABS.map((t) => {
+                            const Icon = t.icon
+                            const active = activeTab === t.id
+                            return (
+                                <button
+                                    key={t.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    onClick={() => setActiveTab(t.id)}
+                                    className={`ui-segment whitespace-nowrap inline-flex items-center gap-1.5 ${active ? 'ui-segment-active' : ''}`}
+                                >
+                                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{t.label}</span>
+                                </button>
+                            )
+                        })}
+                    </div>
                 </div>
             </div>
 

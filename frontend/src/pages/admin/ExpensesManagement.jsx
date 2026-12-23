@@ -645,35 +645,37 @@ export default function ExpensesManagement() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 {/* TAB SWITCHER */}
-                <div className="ui-segmented overflow-x-auto max-w-full" role="tablist" aria-label="Secțiuni Financiar">
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === 'expenses'}
-                        onClick={() => setActiveTab('expenses')}
-                        className={`ui-segment whitespace-nowrap ${activeTab === 'expenses' ? 'ui-segment-active' : ''}`}
-                    >
-                        Cheltuieli / Facturi ({expenses.length})
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === 'bank_accounts'}
-                        onClick={() => setActiveTab('bank_accounts')}
-                        className={`ui-segment whitespace-nowrap inline-flex items-center gap-1.5 ${activeTab === 'bank_accounts' ? 'ui-segment-active' : ''}`}
-                    >
-                        <Landmark className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Conturi Bancare ({bankAccounts.length})</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === 'categories'}
-                        onClick={() => setActiveTab('categories')}
-                        className={`ui-segment whitespace-nowrap ${activeTab === 'categories' ? 'ui-segment-active' : ''}`}
-                    >
-                        Setări Categorii
-                    </button>
+                <div className="max-w-full overflow-x-auto hide-scrollbar shrink-0">
+                    <div className="ui-segmented" role="tablist" aria-label="Secțiuni Financiar">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'expenses'}
+                            onClick={() => setActiveTab('expenses')}
+                            className={`ui-segment whitespace-nowrap ${activeTab === 'expenses' ? 'ui-segment-active' : ''}`}
+                        >
+                            Cheltuieli / Facturi ({expenses.length})
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'bank_accounts'}
+                            onClick={() => setActiveTab('bank_accounts')}
+                            className={`ui-segment whitespace-nowrap inline-flex items-center gap-1.5 ${activeTab === 'bank_accounts' ? 'ui-segment-active' : ''}`}
+                        >
+                            <Landmark className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Conturi Bancare ({bankAccounts.length})</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'categories'}
+                            onClick={() => setActiveTab('categories')}
+                            className={`ui-segment whitespace-nowrap ${activeTab === 'categories' ? 'ui-segment-active' : ''}`}
+                        >
+                            Setări Categorii
+                        </button>
+                    </div>
                 </div>
                 {activeTab === 'bank_accounts' ? (
                     <button

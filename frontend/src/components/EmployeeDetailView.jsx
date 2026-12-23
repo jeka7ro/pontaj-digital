@@ -225,22 +225,24 @@ export default function EmployeeDetailView({ user, onBack, onExport, onEvaluatio
                         )}
                         
                         {/* Tabs inline aligned right */}
-                        <div className="ui-segmented overflow-x-auto hide-scrollbar max-w-full">
-                            {TABS.map(tab => {
-                                const Icon = tab.icon
-                                const isActive = activeTab === tab.id
-                                return (
-                                    <button
-                                        type="button"
-                                        key={tab.id}
-                                        onClick={() => setActiveTab(tab.id)}
-                                        className={`ui-segment ${isActive ? 'ui-segment-active' : ''}`}
-                                    >
-                                        <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                                        {tab.label}
-                                    </button>
-                                )
-                            })}
+                        <div className="max-w-full overflow-x-auto hide-scrollbar">
+                            <div className="ui-segmented">
+                                {TABS.map(tab => {
+                                    const Icon = tab.icon
+                                    const isActive = activeTab === tab.id
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={tab.id}
+                                            onClick={() => setActiveTab(tab.id)}
+                                            className={`ui-segment ${isActive ? 'ui-segment-active' : ''}`}
+                                        >
+                                            <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                                            {tab.label}
+                                        </button>
+                                    )
+                                })}
+                            </div>
                         </div>
                     </div>
                 </div>

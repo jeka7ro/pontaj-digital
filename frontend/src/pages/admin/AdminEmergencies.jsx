@@ -119,7 +119,7 @@ export default function AdminEmergencies() {
                             />
                         </div>
 
-                        <div className="flex bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-full shadow-inner shrink-0 overflow-x-auto">
+                        <div className="flex bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-full shadow-inner shrink-0 overflow-x-auto hide-scrollbar max-w-full">
                             {STATUSES.map(s => (
                                 <button
                                     key={s.id}

@@ -108,7 +108,7 @@ export default function SiteDetailView({ site, onBack }) {
             </div>
 
             {/* ─── Tabs ─── */}
-            <div className="px-6 py-3 border-b border-black/[0.06] dark:border-white/[0.08] overflow-x-auto custom-scrollbar">
+            <div className="px-6 py-3 border-b border-black/[0.06] dark:border-white/[0.08] overflow-x-auto hide-scrollbar">
                 <div className="ui-segmented">
                     {TABS.map(tab => {
                         const Icon = tab.icon

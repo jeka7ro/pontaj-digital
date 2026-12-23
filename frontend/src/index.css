@@ -446,6 +446,12 @@ html.dark {
     border-radius: 9999px;
     background-color: var(--ui-seg-track);
     border: 1px solid var(--ui-seg-border);
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .ui-segmented::-webkit-scrollbar {
+    display: none;
   }
 
   .ui-segment {

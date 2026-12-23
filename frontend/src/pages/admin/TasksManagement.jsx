@@ -335,7 +335,7 @@ export default function TasksManagement() {
     }
 
     return (
-        <div className={`p-4 sm:p-6 lg:p-8 flex flex-col ${viewMode === 'list' ? 'h-full' : 'min-h-full'}`}>
+        <div className={`w-full flex flex-col ${viewMode === 'list' ? 'h-full' : 'min-h-full'}`}>
             <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                     Management Sarcini

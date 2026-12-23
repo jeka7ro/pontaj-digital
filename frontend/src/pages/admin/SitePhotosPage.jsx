@@ -137,10 +137,9 @@ export default function SitePhotosPage() {
         photo.photo_path?.startsWith('http') ? photo.photo_path : `${API_BASE}${photo.photo_path}`
 
     return (
-        <div className="p-4 md:p-8">
-            <div className="max-w-7xl mx-auto">
-                <div className="mb-5">
-                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Poze Șantier</h1>
+        <div className="w-full">
+            <div className="mb-5">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Poze Șantier</h1>
                     <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-0.5">{total} fotografii</p>
                 </div>
 
@@ -426,7 +425,6 @@ export default function SitePhotosPage() {
                         </button>
                     </div>
                 )}
-            </div>
 
             {/* Lightbox */}
             {lightbox && (

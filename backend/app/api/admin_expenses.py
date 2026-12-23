@@ -9,7 +9,7 @@ from app.timezone import get_local_now
 from app.storage import upload_file, get_content_type
 
 from app.database import get_db
-from app.models import Expense, ExpenseCategory, Admin, Organization, ConstructionSite, User
+from app.models import Expense, ExpenseCategory, BankAccount, Admin, Organization, ConstructionSite, User
 from app.api.admin_auth import get_current_admin
 
 router = APIRouter(prefix="/admin/expenses", tags=["Admin - Cheltuieli"])
@@ -46,6 +46,49 @@ class ExpenseCategoryOut(BaseModel):
     id: str
     name: str
     color: str
+
+
+class BankAccountCreateBody(BaseModel):
+    account_code: str
+    bank_name: Optional[str] = ""
+    currency: str = "RON"
+    total_inflow: float = 0.0
+    allocated_amount: float = 0.0
+    unallocated_amount: float = 0.0
+    reported_total: Optional[float] = None
+    transactions_count: int = 0
+    allocated_pct: float = 0.0
+    notes: Optional[str] = ""
+
+
+class BankAccountUpdateBody(BaseModel):
+    account_code: Optional[str] = None
+    bank_name: Optional[str] = None
+    currency: Optional[str] = None
+    total_inflow: Optional[float] = None
+    allocated_amount: Optional[float] = None
+    unallocated_amount: Optional[float] = None
+    reported_total: Optional[float] = None
+    transactions_count: Optional[int] = None
+    allocated_pct: Optional[float] = None
+    notes: Optional[str] = None
+
+
+def _bank_account_to_dict(b: BankAccount) -> dict:
+    return {
+        "id": b.id,
+        "account_code": b.account_code,
+        "bank_name": b.bank_name or "",
+        "currency": b.currency or "RON",
+        "total_inflow": round(float(b.total_inflow or 0.0), 2),
+        "allocated_amount": round(float(b.allocated_amount or 0.0), 2),
+        "unallocated_amount": round(float(b.unallocated_amount or 0.0), 2),
+        "reported_total": round(float(b.reported_total), 2) if b.reported_total is not None else None,
+        "transactions_count": int(b.transactions_count or 0),
+        "allocated_pct": round(float(b.allocated_pct or 0.0), 1),
+        "notes": b.notes or "",
+        "updated_at": b.updated_at.isoformat() if b.updated_at else "",
+    }
 
 def expense_to_dict(e: Expense, site_name: str = None, user_name: str = None) -> dict:
     return {
@@ -298,3 +341,104 @@ async def upload_expense_document(
     file_url = upload_file(file_content, storage_path, get_content_type(file.filename))
     
     return {"url": file_url}
+
+
+# --- Conturi Bancare ---
+
+@router.get("/bank-accounts")
+def get_bank_accounts(
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin),
+):
+    rows = (
+        db.query(BankAccount)
+        .filter(BankAccount.organization_id == current_admin.organization_id)
+        .order_by(BankAccount.transactions_count.desc(), BankAccount.account_code.asc())
+        .all()
+    )
+    return [_bank_account_to_dict(b) for b in rows]
+
+
+@router.post("/bank-accounts")
+def create_bank_account(
+    body: BankAccountCreateBody,
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin),
+):
+    code = body.account_code.strip()
+    if not code:
+        raise HTTPException(400, "IBAN / codul contului este obligatoriu")
+    existing = (
+        db.query(BankAccount)
+        .filter(BankAccount.organization_id == current_admin.organization_id, BankAccount.account_code == code)
+        .first()
+    )
+    if existing:
+        raise HTTPException(400, "Contul bancar există deja")
+
+    b = BankAccount(
+        organization_id=current_admin.organization_id,
+        account_code=code,
+        bank_name=(body.bank_name or "").strip() or None,
+        currency=(body.currency or "RON").strip().upper(),
+        total_inflow=body.total_inflow,
+        allocated_amount=body.allocated_amount,
+        unallocated_amount=body.unallocated_amount,
+        reported_total=body.reported_total,
+        transactions_count=body.transactions_count,
+        allocated_pct=body.allocated_pct,
+        notes=(body.notes or "").strip() or None,
+    )
+    db.add(b)
+    db.commit()
+    db.refresh(b)
+    return _bank_account_to_dict(b)
+
+
+@router.put("/bank-accounts/{account_id}")
+def update_bank_account(
+    account_id: str,
+    body: BankAccountUpdateBody,
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin),
+):
+    b = (
+        db.query(BankAccount)
+        .filter(BankAccount.id == account_id, BankAccount.organization_id == current_admin.organization_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(404, "Contul bancar nu a fost găsit")
+
+    for field in (
+        "account_code", "bank_name", "currency", "total_inflow",
+        "allocated_amount", "unallocated_amount", "reported_total",
+        "transactions_count", "allocated_pct", "notes",
+    ):
+        val = getattr(body, field)
+        if val is not None:
+            if isinstance(val, str):
+                val = val.strip()
+            setattr(b, field, val)
+
+    db.commit()
+    db.refresh(b)
+    return _bank_account_to_dict(b)
+
+
+@router.delete("/bank-accounts/{account_id}")
+def delete_bank_account(
+    account_id: str,
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin),
+):
+    b = (
+        db.query(BankAccount)
+        .filter(BankAccount.id == account_id, BankAccount.organization_id == current_admin.organization_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(404, "Contul bancar nu a fost găsit")
+    db.delete(b)
+    db.commit()
+    return {"message": "Cont bancar șters"}

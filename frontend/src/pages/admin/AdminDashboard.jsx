@@ -8,7 +8,9 @@ import { getTodayBerlin } from '../../lib/date'
 import {
     LayoutDashboard, Users, Building2, FileText, Settings, LogOut,
     ChevronLeft, Clock, Activity, Bell, ChevronRight, Camera, Sun, Moon, Truck, Package, Briefcase, Shield, HardHat, MessageSquareWarning, BedDouble, Wallet, PackageSearch, AlertTriangle, Megaphone, Calendar, ClipboardList, Sparkles,
-    ShoppingCart
+    ShoppingCart,
+    Coins,
+    Gauge
 } from 'lucide-react'
 
 const API_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || ''
@@ -126,6 +128,8 @@ export default function AdminDashboard() {
             items: [
                 { path: '/admin/dashboard', icon: LayoutDashboard, label: t('nav.dashboard') },
                 { path: '/admin/timesheets', icon: Clock, label: t('nav.timesheets') },
+                { path: '/admin/payroll', icon: Coins, label: 'Salarizare & Pontaj' },
+                ...(admin?.is_super_admin ? [{ path: '/admin/site-progress', icon: Gauge, label: 'Rapoarte Șantier' }] : []),
                 { path: '/admin/reports', icon: FileText, label: t('nav.reports') },
             ]
         },
@@ -462,7 +466,7 @@ export default function AdminDashboard() {
                 </header>
 
                 <main className="flex-1 overflow-y-auto overflow-x-hidden relative custom-scrollbar">
-                    <div className="relative px-2 sm:px-4 pb-6 pt-1">
+                    <div className="relative w-full min-h-full pl-5 pr-4 py-4 sm:p-6">
                         <Outlet />
                     </div>
                 </main>

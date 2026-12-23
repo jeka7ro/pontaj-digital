@@ -79,8 +79,15 @@ class User(Base):
     # Contract
     contract_path = Column(String(500))  # Path to work contract (PDF/JPG)
     
-    # Financial (admin-only visibility)
-    hourly_rate = Column(Numeric(8, 2), nullable=True)  # Tarif orar in Lei
+    # Financial & HR (admin-only visibility)
+    hourly_rate = Column(Numeric(8, 2), nullable=True)  # Tarif orar in Lei/EUR
+    hire_date = Column(Date, nullable=True)
+    end_date = Column(Date, nullable=True)
+    work_category = Column(String(30), nullable=True)  # 'teren' | 'tesa'
+    monthly_salary = Column(Numeric(10, 2), nullable=True)
+    payroll_currency = Column(String(10), nullable=True)
+    private_notes = Column(Text, nullable=True)
+    legacy_external_id = Column(String(100), nullable=True)
     
     # Status
     is_active = Column(Boolean, default=True, nullable=False)
@@ -769,6 +776,26 @@ class Expense(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+
+class BankAccount(Base):
+    """Company bank accounts & reconciliation summary imported from legacy app or managed live."""
+    __tablename__ = "bank_accounts"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    account_code = Column(String(80), nullable=False)
+    bank_name = Column(String(100), nullable=True)
+    currency = Column(String(10), nullable=False, default="RON")
+    total_inflow = Column(Float, nullable=False, default=0.0)
+    allocated_amount = Column(Float, nullable=False, default=0.0)
+    unallocated_amount = Column(Float, nullable=False, default=0.0)
+    reported_total = Column(Float, nullable=True)
+    transactions_count = Column(Integer, nullable=False, default=0)
+    allocated_pct = Column(Float, nullable=False, default=0.0)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
 # ─────────────────────────────────────────────────────────────────────────────
 # ALERTS / AVIZIER DIGITAL
 # ─────────────────────────────────────────────────────────────────────────────
@@ -937,3 +964,260 @@ class Delivery(Base):
     organization = relationship("Organization")
     site = relationship("ConstructionSite")
     creator = relationship("Admin", foreign_keys=[created_by_id])
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PAYROLL, TIME BANK & MATRIX TIMESHEET MODULE
+# ─────────────────────────────────────────────────────────────────────────────
+class PayrollProfile(Base):
+    """Canonical payroll identity linked to an existing User (worker) and/or Admin (TESA), or historical archive."""
+    __tablename__ = "payroll_profiles"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    admin_id = Column(String(36), ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    legacy_id = Column(String(100), nullable=True)
+
+    full_name = Column(String(255), nullable=False)
+    category = Column(String(20), default="teren", nullable=False)  # 'teren' | 'tesa'
+    is_active = Column(Boolean, default=True, nullable=False)
+    hire_date = Column(Date, nullable=True)
+    end_date = Column(Date, nullable=True)
+
+    hourly_rate = Column(Numeric(10, 2), default=0, nullable=False)
+    monthly_salary = Column(Numeric(10, 2), default=0, nullable=False)
+    driving_rate = Column(Numeric(10, 2), default=10, nullable=False)
+    currency = Column(String(10), default="EUR", nullable=False)  # 'EUR' | 'RON'
+    private_notes = Column(Text, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+    user = relationship("User", foreign_keys=[user_id])
+    admin = relationship("Admin", foreign_keys=[admin_id])
+
+
+class PayrollMonthlyRecord(Base):
+    """Per-employee monthly payroll calculation snapshot."""
+    __tablename__ = "payroll_monthly_records"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    profile_id = Column(String(36), ForeignKey("payroll_profiles.id", ondelete="CASCADE"), nullable=False)
+    month = Column(String(7), nullable=False)  # YYYY-MM
+
+    hours_worked = Column(Float, default=0.0, nullable=False)
+    driving_hours = Column(Float, default=0.0, nullable=False)
+    hourly_rate = Column(Float, default=0.0, nullable=False)
+    monthly_salary = Column(Float, default=0.0, nullable=False)
+    driving_rate = Column(Float, default=10.0, nullable=False)
+    currency = Column(String(10), default="EUR", nullable=False)
+
+    bonus = Column(Float, default=0.0, nullable=False)
+    legacy_deductions = Column(Float, default=0.0, nullable=False)
+    payment_status = Column(String(30), default="de_calculat", nullable=False)  # de_calculat | calculat | platit
+    payment_date = Column(String(30), nullable=True)
+    notes = Column(Text, nullable=True)
+    private_notes = Column(Text, nullable=True)
+    source = Column(String(30), default="manual", nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+    profile = relationship("PayrollProfile")
+    transactions = relationship("PayrollTransaction", back_populates="record", cascade="all, delete-orphan")
+
+
+class PayrollTransaction(Base):
+    """Individual advance, retention, or salary settlement ('lichidare') entry."""
+    __tablename__ = "payroll_transactions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    record_id = Column(String(36), ForeignKey("payroll_monthly_records.id", ondelete="CASCADE"), nullable=False)
+    profile_id = Column(String(36), ForeignKey("payroll_profiles.id", ondelete="CASCADE"), nullable=False)
+    month = Column(String(7), nullable=False)
+
+    tx_type = Column(String(30), nullable=False)  # 'advance' | 'retention' | 'salary_payment'
+    amount = Column(Float, default=0.0, nullable=False)
+    tx_date = Column(String(30), nullable=True)
+    note = Column(Text, nullable=True)
+    legacy_id = Column(String(100), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+    record = relationship("PayrollMonthlyRecord", back_populates="transactions")
+    profile = relationship("PayrollProfile")
+
+
+class PayrollTimeBankAction(Base):
+    """Manual adjustments or payouts against accumulated work/driving time bank."""
+    __tablename__ = "payroll_time_bank_actions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    profile_id = Column(String(36), ForeignKey("payroll_profiles.id", ondelete="CASCADE"), nullable=False)
+    month = Column(String(7), nullable=False)
+    bank_kind = Column(String(20), default="work", nullable=False)  # 'work' | 'driving'
+    action_type = Column(String(20), default="payout", nullable=False)  # 'payout' | 'adjust' | 'add'
+    hours_delta = Column(Float, default=0.0, nullable=False)
+    amount_delta = Column(Float, default=0.0, nullable=False)
+    note = Column(Text, nullable=True)
+    created_by_admin_id = Column(String(36), ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+
+
+class PayrollMonthLock(Base):
+    """Locks or reopens a monthly payroll period."""
+    __tablename__ = "payroll_month_locks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    month = Column(String(7), nullable=False)
+    is_locked = Column(Boolean, default=False, nullable=False)
+    locked_at = Column(DateTime, nullable=True)
+    locked_by_admin_id = Column(String(36), ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    reopened_at = Column(DateTime, nullable=True)
+    note = Column(Text, nullable=True)
+
+    organization = relationship("Organization")
+
+
+class PayrollDailyEntry(Base):
+    """Matrix daily cell (hours or CO/CM/ABS/A/P code) and driving minutes per profile, site, and month."""
+    __tablename__ = "payroll_daily_entries"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    profile_id = Column(String(36), ForeignKey("payroll_profiles.id", ondelete="CASCADE"), nullable=False)
+    site_id = Column(String(36), ForeignKey("construction_sites.id", ondelete="SET NULL"), nullable=True)
+    site_name = Column(String(255), nullable=True)
+    month = Column(String(7), nullable=False)  # YYYY-MM
+    day = Column(Integer, nullable=False)  # 1..31
+    work_value = Column(String(20), nullable=True)
+    driving_minutes = Column(Float, default=0.0, nullable=False)
+    source = Column(String(30), default="manual", nullable=False)
+    updated_by_admin_id = Column(String(36), ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+    profile = relationship("PayrollProfile")
+    site = relationship("ConstructionSite")
+
+
+class PayrollAuditLog(Base):
+    """Audit trail of payroll changes and imports."""
+    __tablename__ = "payroll_audit_logs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    month = Column(String(7), nullable=True)
+    profile_id = Column(String(36), nullable=True)
+    profile_name = Column(String(255), nullable=True)
+    admin_id = Column(String(36), nullable=True)
+    admin_name = Column(String(255), nullable=True)
+    action = Column(String(100), nullable=False)
+    details = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SITE PROGRESS REPORTS (DAILY / WEEKLY / CONTORIZARE / ROW TRACKING)
+# ─────────────────────────────────────────────────────────────────────────────
+class SiteProgressConfig(Base):
+    """Per-site Daily Report template (work categories/items, staff roles, machines, Contorizare, Row Tracking)."""
+    __tablename__ = "site_progress_configs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    site_id = Column(String(36), ForeignKey("construction_sites.id", ondelete="SET NULL"), nullable=True)
+    legacy_site_id = Column(String(100), nullable=True)
+
+    site_name = Column(String(255), nullable=False)
+    city = Column(String(255), nullable=True)
+    client_name = Column(String(255), nullable=True)
+    executioner = Column(String(255), default="Intervalle Group Solar", nullable=True)
+    default_completed_by = Column(String(255), nullable=True)
+
+    staff_defs = Column(JSON, default=list)       # [{id, name}]
+    machine_defs = Column(JSON, default=list)     # [{id, name}]
+    categories_json = Column(JSON, default=list)  # [{id, name, items: [{id, name, unit, planned}]}]
+    tracking_tasks = Column(JSON, default=dict)   # {taskId: {start, end, enabled}}
+    tracking_man_by_date = Column(JSON, default=dict)  # {taskId__YYYY-MM-DD: int}
+    row_tracking_json = Column(JSON, default=dict)     # {columns: [...], fields: [...]}
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+    site = relationship("ConstructionSite")
+
+
+class SiteDailyReport(Base):
+    """Daily construction progress report (quantities per work item, manpower, machines, weather, notes)."""
+    __tablename__ = "site_daily_reports"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    config_id = Column(String(36), ForeignKey("site_progress_configs.id", ondelete="CASCADE"), nullable=False)
+    site_id = Column(String(36), ForeignKey("construction_sites.id", ondelete="SET NULL"), nullable=True)
+    legacy_id = Column(String(100), nullable=True)
+
+    date = Column(String(10), nullable=False)  # YYYY-MM-DD
+    work_from = Column(String(10), default="07:30", nullable=True)
+    work_to = Column(String(10), default="16:30", nullable=True)
+    temperature = Column(String(20), nullable=True)
+    completed_by = Column(String(255), nullable=True)
+    status = Column(String(20), default="final", nullable=False)  # draft | final
+
+    work_description = Column(Text, nullable=True)
+    extra_works = Column(Text, nullable=True)
+    staff_counts = Column(JSON, default=dict)    # {staffId: count}
+    machine_counts = Column(JSON, default=dict)  # {machineId: count}
+    daily_values = Column(JSON, default=dict)    # {itemId: float}
+
+    created_by_email = Column(String(255), nullable=True)
+    updated_by_email = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+    config = relationship("SiteProgressConfig")
+    site = relationship("ConstructionSite")
+
+
+class SiteWeeklyReport(Base):
+    """Weekly construction progress summary (aggregates Daily Reports + editable remarks)."""
+    __tablename__ = "site_weekly_reports"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    config_id = Column(String(36), ForeignKey("site_progress_configs.id", ondelete="CASCADE"), nullable=False)
+    site_id = Column(String(36), ForeignKey("construction_sites.id", ondelete="SET NULL"), nullable=True)
+    legacy_id = Column(String(100), nullable=True)
+
+    year = Column(Integer, nullable=False)
+    week = Column(Integer, nullable=False)
+    week_start = Column(String(10), nullable=False)
+    week_end = Column(String(10), nullable=False)
+    status = Column(String(20), default="final", nullable=False)
+
+    problems = Column(Text, nullable=True)
+    next_week_plan = Column(Text, nullable=True)
+    comments = Column(Text, nullable=True)
+
+    created_by_email = Column(String(255), nullable=True)
+    updated_by_email = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    organization = relationship("Organization")
+    config = relationship("SiteProgressConfig")
+    site = relationship("ConstructionSite")

@@ -170,19 +170,32 @@ export default function ReportsPage() {
     const timesheetColumns = [
         { key: 'date', label: t('users.date'), sortable: true, render: (r) => new Date(r.date).toLocaleDateString('ro-RO', { timeZone: 'Europe/Berlin' }) },
         { key: 'employee_name', label: t('users.employee_col'), sortable: true, render: (r) => (
-            <span 
-                onClick={() => r.employee_id && navigate(`/admin/employees/${r.employee_id}`)}
-                className="font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer hover:underline transition-colors"
-            >
-                {r.employee_name}
-            </span> 
+            r.employee_id ? (
+                <button
+                    type="button"
+                    onClick={() => navigate(`/admin/employees/${r.employee_id}`)}
+                    className="font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer hover:underline transition-colors text-left"
+                >
+                    {r.employee_name}
+                </button>
+            ) : (
+                <span className="font-medium text-slate-800 dark:text-slate-200">{r.employee_name}</span>
+            )
         ) },
         { key: 'employee_code', label: t('users.code'), sortable: true, render: (r) => <span className="text-slate-500">{r.employee_code}</span> },
         { key: 'role', label: t('users.role'), sortable: true, render: (r) => <span className="text-slate-500">{typeof r.role === 'object' ? (r.role?.name || r.role?.code || '') : (r.role || '')}</span> },
         { key: 'site_name', label: t('common.site'), sortable: true, render: (r) => <span className="text-slate-600 dark:text-slate-400">{r.site_name}</span> },
-        { key: 'check_in', label: t('reports.table.check_in'), sortable: true, render: (r) => <span className="text-slate-600 dark:text-slate-400">{r.check_in}</span> },
-        { key: 'check_out', label: t('reports.table.check_out'), sortable: true, render: (r) => <span className="text-slate-600 dark:text-slate-400">{r.check_out}</span> },
-        { key: 'hours_worked', label: t('reports.table.hours'), sortable: true, render: (r) => <span className="font-bold text-blue-600 text-right block">{r.hours_worked}h</span> },
+        { key: 'check_in', label: t('reports.table.check_in'), sortable: true, render: (r) => (
+            r.check_in === 'Manual' || r.check_in === 'Import' ? (
+                <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                    {r.check_in}
+                </span>
+            ) : (
+                <span className="text-slate-600 dark:text-slate-400 tabular-nums">{r.check_in}</span>
+            )
+        ) },
+        { key: 'check_out', label: t('reports.table.check_out'), sortable: true, render: (r) => <span className="text-slate-600 dark:text-slate-400 tabular-nums">{r.check_out}</span> },
+        { key: 'hours_worked', label: t('reports.table.hours'), sortable: true, render: (r) => <span className="font-bold tenant-text text-right block tabular-nums">{r.hours_worked}h</span> },
     ]
 
     const bySiteColumns = [
@@ -221,7 +234,7 @@ export default function ReportsPage() {
     ]
 
     return (
-        <div className="p-8 min-h-screen">
+        <div className="w-full">
             {/* Header */}
             <div className="mb-5">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{t('reports.title')}</h1>
@@ -241,22 +254,22 @@ export default function ReportsPage() {
                                 {
                                     label: t('timesheets.period.month'), fn: () => {
                                         const t = new Date()
-                                        setDateFrom(toLocalISO(new Date(t.getFullYear(), t.getMonth(), 1)))
+                                        setDateFrom(toLocalISO(new Date(t.getFullYear(), t.getMonth(), 1, 12)))
                                         setDateTo(toLocalISO(t))
                                     }
                                 },
                                 {
                                     label: t('reports.last_month'), fn: () => {
                                         const t = new Date()
-                                        const first = new Date(t.getFullYear(), t.getMonth() - 1, 1)
-                                        const last = new Date(t.getFullYear(), t.getMonth(), 0)
+                                        const first = new Date(t.getFullYear(), t.getMonth() - 1, 1, 12)
+                                        const last = new Date(t.getFullYear(), t.getMonth(), 0, 12)
                                         setDateFrom(toLocalISO(first))
                                         setDateTo(toLocalISO(last))
                                     }
                                 },
                             ].map(f => (
                                 <button key={f.label} onClick={f.fn}
-                                    className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap">
+                                    className="px-3.5 h-8 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-full text-xs font-semibold transition-colors whitespace-nowrap">
                                     {f.label}
                                 </button>
                             ))}

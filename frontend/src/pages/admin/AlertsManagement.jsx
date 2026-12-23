@@ -78,7 +78,7 @@ export default function AlertsManagement() {
     };
 
     return (
-        <div className="p-6 max-w-6xl mx-auto">
+        <div className="w-full">
             <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Avizier Digital (Alerte)</h1>

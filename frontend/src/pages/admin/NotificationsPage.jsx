@@ -92,9 +92,8 @@ export default function NotificationsPage() {
     const today = new Date().toLocaleDateString('ro-RO', { timeZone: 'Europe/Berlin',  day: 'numeric', month: 'long', year: 'numeric' })
 
     return (
-        <div className="p-4 md:p-8">
-            <div className="max-w-6xl mx-auto">
-                {/* Header */}
+        <div className="w-full">
+            {/* Header */}
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                     <div>
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Notificări</h1>
@@ -240,7 +239,6 @@ export default function NotificationsPage() {
                         </div>
                     </div>
                 )}
-            </div>
         </div>
     )
 }

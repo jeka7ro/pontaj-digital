@@ -44,10 +44,10 @@ export default function EmployeeLayout() {
                     className={({ isActive }) =>
                         `flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1.5 px-1 rounded-2xl transition-all ${
                             isActive
-                                ? 'bg-orange-500/12 text-orange-700 scale-[1.03]'
+                                ? 'bg-orange-500/12 text-orange-700 dark:text-orange-400 scale-[1.03]'
                                 : isHome
-                                    ? 'text-orange-700 hover:bg-black/[0.04]'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-black/[0.04]'
+                                    ? 'text-orange-700 dark:text-orange-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                         }`
                     }
                 >
@@ -61,10 +61,10 @@ export default function EmployeeLayout() {
                     className={({ isActive }) =>
                         `flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1.5 px-1 rounded-2xl transition-all ${
                             isActive
-                                ? 'bg-emerald-500/12 text-emerald-700 scale-[1.03]'
+                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 scale-[1.03]'
                                 : isHome
-                                    ? 'text-emerald-700 hover:bg-black/[0.04]'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-black/[0.04]'
+                                    ? 'text-emerald-700 dark:text-emerald-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                         }`
                     }
                 >
@@ -97,10 +97,10 @@ export default function EmployeeLayout() {
                     className={({ isActive }) =>
                         `flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1.5 px-1 rounded-2xl transition-all ${
                             isActive
-                                ? 'bg-purple-500/12 text-purple-700 scale-[1.03]'
+                                ? 'bg-purple-500/12 text-purple-700 dark:text-purple-400 scale-[1.03]'
                                 : isHome
-                                    ? 'text-purple-700 hover:bg-black/[0.04]'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-black/[0.04]'
+                                    ? 'text-purple-700 dark:text-purple-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                         }`
                     }
                 >
@@ -114,10 +114,10 @@ export default function EmployeeLayout() {
                     className={({ isActive }) =>
                         `flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1.5 px-1 rounded-2xl transition-all ${
                             isActive
-                                ? 'bg-red-500/12 text-red-700 scale-[1.03]'
+                                ? 'bg-red-500/12 text-red-700 dark:text-red-400 scale-[1.03]'
                                 : isHome
-                                    ? 'text-red-700 hover:bg-black/[0.04]'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-black/[0.04]'
+                                    ? 'text-red-700 dark:text-red-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                         }`
                     }
                 >

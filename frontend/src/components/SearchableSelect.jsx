@@ -42,7 +42,7 @@ export default function SearchableSelect({
     const searchInputRef = useRef(null)
     const listboxId = useId()
 
-    const effectiveHideSearch = hideSearch === true || (hideSearch === 'auto' && options.length <= 7)
+    const effectiveHideSearch = hideSearch === true || (hideSearch === 'auto' && options.length <= 5)
 
     const stringVal = value === null || value === undefined ? '' : String(value)
 
@@ -238,7 +238,7 @@ export default function SearchableSelect({
                             }
                             : undefined
                     }
-                    className={`${autoWidth ? 'w-auto max-w-full whitespace-nowrap' : 'w-full'} min-h-[42px] px-3.5 py-2 ${showClearBtn ? 'pr-14' : 'pr-9'} bg-white dark:bg-[#2c2c2e] text-slate-900 dark:text-white border border-black/[0.12] dark:border-white/[0.14] rounded-2xl text-sm text-left outline-none transition-all flex items-center justify-between gap-2 ${
+                    className={`${autoWidth ? 'w-auto max-w-full whitespace-nowrap' : 'w-full'} min-h-[40px] px-4 py-1.5 ${showClearBtn ? 'pr-14' : 'pr-9'} bg-white dark:bg-[#2c2c2e] text-slate-900 dark:text-white border border-black/[0.12] dark:border-white/[0.14] rounded-full text-sm text-left outline-none transition-all flex items-center justify-between gap-2 ${
                         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-black/[0.22] dark:hover:border-white/[0.24]'
                     } ${triggerClassName}`}
                 >

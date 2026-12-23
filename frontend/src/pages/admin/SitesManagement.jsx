@@ -429,14 +429,14 @@ export default function SitesManagement() {
 
     if (loading && sites.length === 0) {
         return (
-            <div className="flex items-center justify-center min-h-screen">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+            <div className="flex items-center justify-center py-24">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--tenant-accent)]" />
             </div>
         )
     }
 
     return (
-        <div className="p-4 space-y-6 max-w-7xl mx-auto">
+        <div className="w-full space-y-6">
             <div>
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gestionare Șantiere</h1>
             </div>
@@ -604,68 +604,72 @@ export default function SitesManagement() {
                     </table>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {sites.map((site) => (
-                        <div key={site.id} className={`bg-white rounded-xl border ${selectedSiteIds.includes(site.id) ? 'border-blue-400 ring-1 ring-blue-400' : 'border-slate-200'} p-6 hover:shadow-lg transition-shadow relative`}>
+                        <div key={site.id} className={`ui-card border ${selectedSiteIds.includes(site.id) ? 'border-[var(--tenant-accent)] ring-1 ring-[var(--tenant-accent)]' : 'border-[var(--ui-separator)]'} p-6 hover:shadow-lg transition-shadow relative`}>
                             <div className="absolute top-4 right-4 z-10" onClick={e => e.stopPropagation()}>
-                                <input type="checkbox" checked={selectedSiteIds.includes(site.id)} onChange={() => handleToggleSelect(site.id)} className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer drop-shadow-sm" />
+                                <input type="checkbox" checked={selectedSiteIds.includes(site.id)} onChange={() => handleToggleSelect(site.id)} className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 text-[var(--tenant-accent)] focus:ring-[var(--tenant-accent)] cursor-pointer drop-shadow-sm" />
                             </div>
                             <div className="flex items-start justify-between mb-4 pr-8">
-                                <h3 className="font-bold text-lg text-slate-900 hover:text-blue-600 cursor-pointer" onClick={() => setDetailSite(site)}>{site.name}</h3>
+                                <h3 className="font-bold text-lg text-slate-900 dark:text-white hover:text-[var(--tenant-accent-text)] cursor-pointer" onClick={() => setDetailSite(site)}>{site.name}</h3>
                                 {getStatusBadge(site.status)}
                             </div>
 
                             <div className="space-y-3 mb-4">
-                                <p className="text-sm text-slate-600 flex items-center gap-2">
-                                    <MapPin className="w-4 h-4" />
+                                <p className="text-sm text-slate-600 dark:text-slate-400 flex items-center gap-2">
+                                    <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
                                     {site.address || 'Fără adresă'}
                                 </p>
                                 {site.client_name && (
-                                    <p className="text-sm text-slate-900 font-medium">
+                                    <p className="text-sm text-slate-900 dark:text-slate-200 font-medium">
                                         Client: {site.client_name}
                                     </p>
                                 )}
-                                <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-3.5">
+                                <div className="bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/25 rounded-2xl p-3.5">
                                     <div className="flex items-center justify-between">
-                                        <span className="flex items-center gap-1 text-amber-700 font-semibold">
-                                            <Zap className="w-5 h-5" />
+                                        <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400 font-semibold">
+                                            <Zap className="w-5 h-5" aria-hidden="true" />
                                             {site.system_power_kw || 0} kW
                                         </span>
-                                        <span className="flex items-center gap-1 text-amber-600">
-                                            <Hash className="w-5 h-5" />
+                                        <span className="flex items-center gap-1 text-amber-600 dark:text-amber-300">
+                                            <Hash className="w-5 h-5" aria-hidden="true" />
                                             {site.panel_count || 0} panouri
                                         </span>
                                     </div>
                                 </div>
                                 {getInstallationTypeBadge(site.installation_type)}
-                                <div className="flex items-center gap-2 text-sm text-slate-600">
-                                    <Clock className="w-4 h-4 text-slate-400" />
+                                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+                                    <Clock className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                                     {site.work_start_time || '07:00'} — {site.work_end_time || '16:00'}
                                     <span className="text-xs text-slate-400">(+{site.max_overtime_minutes ?? 120}min OT)</span>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2 pt-4 border-t border-slate-200">
+                            <div className="flex items-center gap-2 pt-4 border-t border-[var(--ui-separator)]">
                                 <button
+                                    type="button"
                                     onClick={() => handlePhotoClick(site)}
                                     className="flex-1 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-full font-medium transition-colors flex items-center justify-center gap-2"
                                 >
-                                    <Camera className="w-4 h-4" />
+                                    <Camera className="w-4 h-4" aria-hidden="true" />
                                     Fotografii
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={() => handleEditSite(site)}
-                                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full font-medium transition-colors flex items-center gap-2"
+                                    className="px-4 py-2 bg-[var(--ui-surface-subtle)] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 rounded-full font-medium transition-colors flex items-center gap-2"
                                 >
-                                    <Edit2 className="w-4 h-4" />
+                                    <Edit2 className="w-4 h-4" aria-hidden="true" />
                                     Editează
                                 </button>
                                 <button
+                                    type="button"
+                                    aria-label="Șterge șantier"
                                     onClick={() => handleDeleteSite(site.id)}
-                                    className="p-2 hover:bg-red-50 rounded-full transition-colors"
+                                    className="p-2 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-full transition-colors"
                                     title="Șterge"
                                 >
-                                    <Trash2 className="w-4 h-4 text-red-600" />
+                                    <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400" aria-hidden="true" />
                                 </button>
                             </div>
                         </div>

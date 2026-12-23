@@ -365,7 +365,7 @@ export default function TimesheetApprovalPage() {
     ]
 
     return (
-        <div className="p-4 sm:p-6 lg:p-7 max-w-[1600px] mx-auto min-h-full">
+        <div className="w-full min-h-full">
             {/* Page Header & Actions Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
                 <div>

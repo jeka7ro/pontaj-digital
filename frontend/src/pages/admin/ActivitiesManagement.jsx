@@ -246,7 +246,7 @@ export default function ActivitiesManagement() {
     ]
 
     return (
-        <div className="p-8">
+        <div className="w-full">
             <div className="mb-5">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{t('activities.title')}</h1>
             </div>

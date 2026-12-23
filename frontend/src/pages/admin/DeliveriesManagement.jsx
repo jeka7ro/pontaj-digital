@@ -167,10 +167,10 @@ export default function DeliveriesManagement() {
     const totalPages = Math.ceil(filteredDeliveries.length / rowsPerPage)
     const paginatedDeliveries = filteredDeliveries.slice((page - 1) * rowsPerPage, page * rowsPerPage)
 
-    if (loading) return <div className="p-8 text-center">Se încarcă...</div>
+    if (loading) return <div className="py-12 text-center">Se încarcă...</div>
 
     return (
-        <div className="p-6 max-w-7xl mx-auto space-y-6">
+        <div className="w-full space-y-6">
             <div>
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Livrări Logistica</h1>
             </div>

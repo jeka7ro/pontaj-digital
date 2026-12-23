@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { 
-    Wallet, TrendingDown, DollarSign, Plus, Building2, User as UserIcon, Calendar, Upload, FileText, Trash2, X, FileEdit, Banknote, Search, CheckCircle, Download, CalendarDays, Tag, Pencil, ChevronDown, Paperclip, Edit2
+    Wallet, TrendingDown, DollarSign, Plus, Building2, User as UserIcon, Calendar, Upload, FileText, Trash2, X, FileEdit, Banknote, Search, CheckCircle, Download, CalendarDays, Tag, Pencil, ChevronDown, Paperclip, Edit2, Landmark
 } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import api from '../../lib/api'
@@ -103,6 +103,131 @@ export default function ExpensesManagement() {
 
     // Document Viewer state
     const [viewDocument, setViewDocument] = useState(null)
+
+    // Bank Accounts state
+    const [bankAccounts, setBankAccounts] = useState([])
+    const [loadingBanks, setLoadingBanks] = useState(false)
+    const [bankModalOpen, setBankModalOpen] = useState(false)
+    const [editBankId, setEditBankId] = useState(null)
+    const [savingBank, setSavingBank] = useState(false)
+    const [bankForm, setBankForm] = useState({
+        account_code: '',
+        bank_name: '',
+        currency: 'RON',
+        total_inflow: '',
+        allocated_amount: '',
+        unallocated_amount: '',
+        reported_total: '',
+        transactions_count: '',
+        allocated_pct: '',
+        notes: '',
+    })
+
+    const loadBankAccounts = async () => {
+        setLoadingBanks(true)
+        try {
+            const res = await api.get('/admin/expenses/bank-accounts')
+            setBankAccounts(Array.isArray(res.data) ? res.data : [])
+        } catch (e) {
+            console.error('Eroare încărcare conturi bancare:', e)
+        } finally {
+            setLoadingBanks(false)
+        }
+    }
+
+    const openAddBankModal = () => {
+        setEditBankId(null)
+        setBankForm({
+            account_code: '',
+            bank_name: '',
+            currency: 'RON',
+            total_inflow: '0',
+            allocated_amount: '0',
+            unallocated_amount: '0',
+            reported_total: '',
+            transactions_count: '0',
+            allocated_pct: '0',
+            notes: '',
+        })
+        setBankModalOpen(true)
+    }
+
+    const openEditBankModal = (b) => {
+        setEditBankId(b.id)
+        setBankForm({
+            account_code: b.account_code || '',
+            bank_name: b.bank_name || '',
+            currency: b.currency || 'RON',
+            total_inflow: String(b.total_inflow ?? 0),
+            allocated_amount: String(b.allocated_amount ?? 0),
+            unallocated_amount: String(b.unallocated_amount ?? 0),
+            reported_total: b.reported_total != null ? String(b.reported_total) : '',
+            transactions_count: String(b.transactions_count ?? 0),
+            allocated_pct: String(b.allocated_pct ?? 0),
+            notes: b.notes || '',
+        })
+        setBankModalOpen(true)
+    }
+
+    const handleSaveBank = async (e) => {
+        e.preventDefault()
+        if (!bankForm.account_code.trim()) return
+        setSavingBank(true)
+        try {
+            const payload = {
+                account_code: bankForm.account_code.trim(),
+                bank_name: bankForm.bank_name.trim(),
+                currency: bankForm.currency || 'RON',
+                total_inflow: Number(bankForm.total_inflow || 0),
+                allocated_amount: Number(bankForm.allocated_amount || 0),
+                unallocated_amount: Number(bankForm.unallocated_amount || 0),
+                reported_total: bankForm.reported_total !== '' ? Number(bankForm.reported_total) : null,
+                transactions_count: Number(bankForm.transactions_count || 0),
+                allocated_pct: Number(bankForm.allocated_pct || 0),
+                notes: bankForm.notes || '',
+            }
+            if (editBankId) {
+                await api.put(`/admin/expenses/bank-accounts/${editBankId}`, payload)
+                showToast('Cont bancar actualizat', 'success')
+            } else {
+                await api.post('/admin/expenses/bank-accounts', payload)
+                showToast('Cont bancar adăugat', 'success')
+            }
+            setBankModalOpen(false)
+            loadBankAccounts()
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Eroare la salvarea contului', 'error')
+        } finally {
+            setSavingBank(false)
+        }
+    }
+
+    const handleDeleteBank = (b) => {
+        showDialog({
+            type: 'danger',
+            title: 'Ștergi contul bancar?',
+            message: `Contul ${b.account_code} va fi eliminat din listă.`,
+            confirmText: 'Șterge',
+            cancelText: 'Anulează',
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/admin/expenses/bank-accounts/${b.id}`)
+                    showToast('Cont bancar șters', 'success')
+                    loadBankAccounts()
+                } catch (err) {
+                    showToast(err.response?.data?.detail || 'Eroare la ștergere', 'error')
+                }
+            },
+        })
+    }
+
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === 'Escape' && bankModalOpen) setBankModalOpen(false)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [bankModalOpen])
 
     // Filters — restore whatever client chose last time (stored in localStorage)
     const savedPref = getSavedFilterPref();
@@ -263,6 +388,7 @@ export default function ExpensesManagement() {
             }
         }
         fetchMetadata()
+        loadBankAccounts()
     }, [])
 
     const loadExpenses = async () => {
@@ -519,30 +645,55 @@ export default function ExpensesManagement() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 {/* TAB SWITCHER */}
-                <div className="flex items-center gap-2 bg-slate-200/50 dark:bg-slate-800 p-1.5 rounded-full w-fit">
+                <div className="ui-segmented overflow-x-auto max-w-full" role="tablist" aria-label="Secțiuni Financiar">
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'expenses'}
                         onClick={() => setActiveTab('expenses')}
-                        className={`px-5 py-2 text-sm font-medium rounded-full transition-all ${activeTab === 'expenses' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                        className={`ui-segment whitespace-nowrap ${activeTab === 'expenses' ? 'ui-segment-active' : ''}`}
                     >
-                        Cheltuieli
+                        Cheltuieli / Facturi ({expenses.length})
                     </button>
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'bank_accounts'}
+                        onClick={() => setActiveTab('bank_accounts')}
+                        className={`ui-segment whitespace-nowrap inline-flex items-center gap-1.5 ${activeTab === 'bank_accounts' ? 'ui-segment-active' : ''}`}
+                    >
+                        <Landmark className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Conturi Bancare ({bankAccounts.length})</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'categories'}
                         onClick={() => setActiveTab('categories')}
-                        className={`px-5 py-2 text-sm font-medium rounded-full transition-all ${activeTab === 'categories' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                        className={`ui-segment whitespace-nowrap ${activeTab === 'categories' ? 'ui-segment-active' : ''}`}
                     >
                         Setări Categorii
                     </button>
                 </div>
-                <button
-                    type="button"
-                    onClick={handleOpenAddModal}
-                    className="ui-btn-primary px-5 py-2.5 rounded-full font-medium flex items-center gap-2 transition-all hover:scale-[1.02]"
-                >
-                    <Plus className="w-5 h-5" />
-                    Adaugă Cheltuială
-                </button>
+                {activeTab === 'bank_accounts' ? (
+                    <button
+                        type="button"
+                        onClick={openAddBankModal}
+                        className="ui-btn-primary !px-5 !rounded-full"
+                    >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        Adaugă Cont Bancar
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={handleOpenAddModal}
+                        className="ui-btn-primary !px-5 !rounded-full"
+                    >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        Adaugă Cheltuială
+                    </button>
+                )}
             </div>
 
             {activeTab === 'expenses' ? (
@@ -812,6 +963,110 @@ export default function ExpensesManagement() {
                         </div>
                     </div>
                 </>
+            ) : activeTab === 'bank_accounts' ? (
+                <div className="space-y-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="ui-card p-5">
+                            <p className="text-xs font-medium uppercase tracking-wide text-[var(--ui-label-secondary)]">Conturi urmărite</p>
+                            <p className="text-2xl font-bold text-[var(--ui-label)] mt-1 tabular-nums">{bankAccounts.length}</p>
+                        </div>
+                        <div className="ui-card p-5">
+                            <p className="text-xs font-medium uppercase tracking-wide text-[var(--ui-label-secondary)]">Total tranzacții</p>
+                            <p className="text-2xl font-bold tenant-text mt-1 tabular-nums">
+                                {bankAccounts.reduce((acc, b) => acc + Number(b.transactions_count || 0), 0)}
+                            </p>
+                        </div>
+                        <div className="ui-card p-5">
+                            <p className="text-xs font-medium uppercase tracking-wide text-[var(--ui-label-secondary)]">Medie repartizare</p>
+                            <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                                {bankAccounts.length
+                                    ? `${(bankAccounts.reduce((acc, b) => acc + Number(b.allocated_pct || 0), 0) / bankAccounts.length).toFixed(1)}%`
+                                    : '0.0%'}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="ui-card overflow-hidden">
+                        {loadingBanks && bankAccounts.length === 0 ? (
+                            <div className="p-8 text-center text-sm text-[var(--ui-label-secondary)]">Se încarcă conturile bancare...</div>
+                        ) : bankAccounts.length === 0 ? (
+                            <div className="p-8 text-center text-sm text-[var(--ui-label-secondary)]">Niciun cont bancar configurat.</div>
+                        ) : (
+                            <div className="overflow-x-auto" tabIndex={0}>
+                                <table className="apple-table w-full text-left border-collapse">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)]">Cont / IBAN</th>
+                                            <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)]">Bancă</th>
+                                            <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)] text-right">Tranzacții</th>
+                                            <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)] text-right">Rulaj / Total</th>
+                                            <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)] text-right">Repartizat</th>
+                                            <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)] text-right">Nerepartizat</th>
+                                            <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)]">Procent repartizat</th>
+                                            <th scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--ui-label-secondary)] text-right">Acțiuni</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {bankAccounts.map((b) => {
+                                            const pct = Math.min(100, Math.max(0, Number(b.allocated_pct || 0)))
+                                            return (
+                                                <tr key={b.id}>
+                                                    <td className="px-4 py-3 text-xs sm:text-sm font-mono font-semibold text-[var(--ui-label)] whitespace-nowrap">{b.account_code}</td>
+                                                    <td className="px-4 py-3 text-xs text-[var(--ui-label-secondary)] whitespace-nowrap">{b.bank_name || '—'}</td>
+                                                    <td className="px-4 py-3 text-xs sm:text-sm tabular-nums text-right text-[var(--ui-label)]">{b.transactions_count}</td>
+                                                    <td className="px-4 py-3 text-xs sm:text-sm font-semibold tabular-nums text-right text-[var(--ui-label)] whitespace-nowrap">
+                                                        {Number(b.total_inflow || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {b.currency}
+                                                        {b.reported_total != null && b.reported_total !== b.total_inflow && (
+                                                            <div className="text-[10px] font-normal text-[var(--ui-label-tertiary)]">
+                                                                Extras: {Number(b.reported_total).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 text-xs tabular-nums text-right text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap">
+                                                        {Number(b.allocated_amount || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                    </td>
+                                                    <td className="px-4 py-3 text-xs tabular-nums text-right text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap">
+                                                        {Number(b.unallocated_amount || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                    </td>
+                                                    <td className="px-4 py-3 min-w-[140px]">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="flex-1 h-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.1] overflow-hidden">
+                                                                <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--tenant-accent-gradient)' }} />
+                                                            </div>
+                                                            <span className="text-xs font-semibold tabular-nums text-[var(--ui-label)] w-11 text-right">{pct.toFixed(1)}%</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                        <div className="inline-flex items-center gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditBankModal(b)}
+                                                                aria-label={`Editează ${b.account_code}`}
+                                                                title="Editează"
+                                                                className="ui-btn-secondary ui-btn-icon !h-8 !w-8 !p-0"
+                                                            >
+                                                                <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDeleteBank(b)}
+                                                                aria-label={`Șterge ${b.account_code}`}
+                                                                title="Șterge"
+                                                                className="ui-btn-secondary ui-btn-icon !h-8 !w-8 !p-0 !text-red-600 dark:!text-red-400 hover:!bg-red-500/10"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                </div>
             ) : (
                 <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row overflow-hidden">
                     {/* Add Category Form */}
@@ -1192,6 +1447,137 @@ export default function ExpensesManagement() {
                                 {isSubmitting ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : (editId ? 'Salvează' : 'Adaugă')}
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Bank Account Create / Edit Modal */}
+            {bankModalOpen && (
+                <div
+                    className="ui-sheet-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain"
+                    onClick={(e) => { if (e.target === e.currentTarget) setBankModalOpen(false) }}
+                >
+                    <div role="dialog" aria-modal="true" aria-labelledby="bank-modal-title" className="ui-sheet w-full max-w-lg max-h-[90vh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+                        <div className="ui-sheet-header px-5 py-3.5 flex items-center justify-between">
+                            <h2 id="bank-modal-title" className="text-base font-bold text-[var(--ui-label)]">
+                                {editBankId ? 'Editează Cont Bancar' : 'Adaugă Cont Bancar'}
+                            </h2>
+                            <button type="button" aria-label="Închide" onClick={() => setBankModalOpen(false)} className="ui-btn-secondary ui-btn-icon !h-9 !w-9 !p-0">
+                                <X className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleSaveBank} className="p-5 overflow-y-auto overscroll-contain space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div className="sm:col-span-2">
+                                    <label htmlFor="bk-code" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">IBAN / Cod Cont *</label>
+                                    <input
+                                        id="bk-code"
+                                        type="text"
+                                        required
+                                        value={bankForm.account_code}
+                                        onChange={(e) => setBankForm((p) => ({ ...p, account_code: e.target.value }))}
+                                        placeholder="ex: RO15INGB..."
+                                        className="w-full h-10 px-4 rounded-full border border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] text-[16px] sm:text-sm font-mono text-[var(--ui-label)] outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="bk-name" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">Bancă</label>
+                                    <input
+                                        id="bk-name"
+                                        type="text"
+                                        value={bankForm.bank_name}
+                                        onChange={(e) => setBankForm((p) => ({ ...p, bank_name: e.target.value }))}
+                                        placeholder="ING Bank / BT"
+                                        className="w-full h-10 px-4 rounded-full border border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] text-[16px] sm:text-sm text-[var(--ui-label)] outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="bk-curr" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">Monedă</label>
+                                    <SearchableSelect
+                                        id="bk-curr"
+                                        value={bankForm.currency}
+                                        onChange={(val) => setBankForm((p) => ({ ...p, currency: val }))}
+                                        showEmptyOption={false}
+                                        options={[
+                                            { value: 'RON', label: 'RON' },
+                                            { value: 'EUR', label: 'EUR' },
+                                        ]}
+                                        triggerClassName="!bg-[var(--ui-surface-subtle)] !text-[16px] sm:!text-sm font-semibold"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="bk-inflow" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">Rulaj / Total</label>
+                                    <input
+                                        id="bk-inflow"
+                                        type="number"
+                                        step="0.01"
+                                        value={bankForm.total_inflow}
+                                        onChange={(e) => setBankForm((p) => ({ ...p, total_inflow: e.target.value }))}
+                                        className="w-full h-10 px-4 rounded-full border border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] text-[16px] sm:text-sm tabular-nums text-[var(--ui-label)] outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="bk-tx" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">Nr. tranzacții</label>
+                                    <input
+                                        id="bk-tx"
+                                        type="number"
+                                        value={bankForm.transactions_count}
+                                        onChange={(e) => setBankForm((p) => ({ ...p, transactions_count: e.target.value }))}
+                                        className="w-full h-10 px-4 rounded-full border border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] text-[16px] sm:text-sm tabular-nums text-[var(--ui-label)] outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="bk-alloc" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">Repartizat</label>
+                                    <input
+                                        id="bk-alloc"
+                                        type="number"
+                                        step="0.01"
+                                        value={bankForm.allocated_amount}
+                                        onChange={(e) => setBankForm((p) => ({ ...p, allocated_amount: e.target.value }))}
+                                        className="w-full h-10 px-4 rounded-full border border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] text-[16px] sm:text-sm tabular-nums text-[var(--ui-label)] outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="bk-unalloc" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">Nerepartizat</label>
+                                    <input
+                                        id="bk-unalloc"
+                                        type="number"
+                                        step="0.01"
+                                        value={bankForm.unallocated_amount}
+                                        onChange={(e) => setBankForm((p) => ({ ...p, unallocated_amount: e.target.value }))}
+                                        className="w-full h-10 px-4 rounded-full border border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] text-[16px] sm:text-sm tabular-nums text-[var(--ui-label)] outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="bk-rep" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">Total extras (opțional)</label>
+                                    <input
+                                        id="bk-rep"
+                                        type="number"
+                                        step="0.01"
+                                        value={bankForm.reported_total}
+                                        onChange={(e) => setBankForm((p) => ({ ...p, reported_total: e.target.value }))}
+                                        className="w-full h-10 px-4 rounded-full border border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] text-[16px] sm:text-sm tabular-nums text-[var(--ui-label)] outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="bk-pct" className="block text-xs font-medium text-[var(--ui-label-secondary)] mb-1">% Repartizat</label>
+                                    <input
+                                        id="bk-pct"
+                                        type="number"
+                                        step="0.1"
+                                        value={bankForm.allocated_pct}
+                                        onChange={(e) => setBankForm((p) => ({ ...p, allocated_pct: e.target.value }))}
+                                        className="w-full h-10 px-4 rounded-full border border-[var(--ui-separator-strong)] bg-[var(--ui-surface-subtle)] text-[16px] sm:text-sm tabular-nums text-[var(--ui-label)] outline-none"
+                                    />
+                                </div>
+                            </div>
+                            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--ui-separator)]">
+                                <button type="button" onClick={() => setBankModalOpen(false)} className="ui-btn-secondary">Anulează</button>
+                                <button type="submit" disabled={savingBank} className="ui-btn-primary disabled:opacity-60">
+                                    {savingBank ? 'Se salvează...' : 'Salvează Contul'}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

@@ -349,7 +349,7 @@ export default function UsersManagement() {
     const labelCls = "block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5"
 
     return (
-        <div className="p-4 space-y-5 max-w-7xl mx-auto">
+        <div className="w-full space-y-5">
             <div>
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gestionare Utilizatori</h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Toate conturile de utilizatori (Administratori)</p>
@@ -442,14 +442,13 @@ export default function UsersManagement() {
                                             </div>
                                             <div>
                                                 <p className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{user.last_name} {user.first_name}</p>
-                                                <div className="flex items-center gap-2 mt-0.5">
-                                                    <p className="text-xs text-slate-500">{user.employee_code}</p>
-                                                    {user.overall_rating && (
+                                                {user.overall_rating && (
+                                                    <div className="flex items-center gap-2 mt-0.5">
                                                         <span className="inline-flex items-center gap-1 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-500 px-1.5 py-0.5 rounded text-[10px] font-bold border border-amber-100 dark:border-amber-800">
                                                             <Star className="w-3 h-3 fill-amber-500" /> {user.overall_rating}
                                                         </span>
-                                                    )}
-                                                </div>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     </td>

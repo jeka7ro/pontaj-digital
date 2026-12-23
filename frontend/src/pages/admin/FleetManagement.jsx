@@ -693,22 +693,24 @@ export default function FleetManagement() {
     ]
 
     return (
-        <div className="p-6 max-w-7xl mx-auto">
+        <div className="w-full">
             <div className="mb-5">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{t('fleet.title')}</h1>
             </div>
             {/* Main Tabs */}
             <div className="flex items-center justify-end mb-5">
-                <div className="flex bg-slate-100 dark:bg-slate-800 p-1.5 rounded-full w-fit shadow-inner border border-slate-200 dark:border-slate-700 overflow-x-auto max-w-full">
+                <div className="flex bg-[var(--ui-surface-subtle)] p-1.5 rounded-full w-fit border border-[var(--ui-separator)] overflow-x-auto max-w-full">
                     <button
+                        type="button"
                         onClick={() => setMainTab('cars')}
-                        className={`px-6 py-2.5 rounded-full text-sm font-semibold transition-all shadow-sm flex items-center gap-2 whitespace-nowrap ${mainTab === 'cars' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400' : 'bg-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 shadow-none'}`}
+                        className={`px-6 py-2.5 rounded-full text-sm font-semibold transition-all shadow-sm flex items-center gap-2 whitespace-nowrap ${mainTab === 'cars' ? 'bg-[var(--ui-surface)] tenant-text' : 'bg-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 shadow-none'}`}
                     >
                         Parc Auto (Mașini)
                     </button>
                     <button
+                        type="button"
                         onClick={() => setMainTab('equipment')}
-                        className={`px-6 py-2.5 rounded-full text-sm font-semibold transition-all shadow-sm flex items-center gap-2 whitespace-nowrap ${mainTab === 'equipment' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400' : 'bg-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 shadow-none'}`}
+                        className={`px-6 py-2.5 rounded-full text-sm font-semibold transition-all shadow-sm flex items-center gap-2 whitespace-nowrap ${mainTab === 'equipment' ? 'bg-[var(--ui-surface)] tenant-text' : 'bg-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 shadow-none'}`}
                     >
                         Utilaje
                     </button>

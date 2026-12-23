@@ -3,7 +3,7 @@ import api from '../../lib/api'
 import {
     Users, Building2, Clock, CheckCircle, TrendingUp, Calendar, BarChart3, Activity,
     Loader2, Coffee, MapPin, RefreshCw, Timer, Trophy, AlertTriangle, Zap,
-    ArrowUpRight, ArrowDownRight, ChevronRight, Eye, ShieldAlert, WifiOff,
+    ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, Eye, ShieldAlert, WifiOff,
     X, Phone, Mail, FileText, ArrowLeft, Package
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -44,6 +44,9 @@ export default function AdminOverview() {
     // Global Site Filter
     const [globalSiteFilter, setGlobalSiteFilter] = useState(null)
     const [isInitialLoad, setIsInitialLoad] = useState(true)
+    const [chartPeriod, setChartPeriod] = useState('auto') // 'auto' | 'week' | 'month'
+    const [chartOffset, setChartOffset] = useState(0) // <= 0
+    const skipNextChartFetchRef = useRef(false)
 
     // Live clock — use ref to avoid re-rendering charts every second
     const nowRef = useRef(Date.now())
@@ -78,7 +81,6 @@ export default function AdminOverview() {
     useEffect(() => {
         // Fire all requests in parallel — dashboard shows immediately, each section fills in
         fetchStats()
-        fetchChartData()
         fetchActiveWorkers()
         fetchFleetAlerts()
         fetchSesizariNecesar()
@@ -98,6 +100,20 @@ export default function AdminOverview() {
         return () => clearInterval(refreshTimer.current)
     }, [globalSiteFilter])
 
+    const chartAbortRef = useRef(null)
+
+    useEffect(() => {
+        if (skipNextChartFetchRef.current) {
+            skipNextChartFetchRef.current = false
+            return
+        }
+        const ac = new AbortController()
+        if (chartAbortRef.current) chartAbortRef.current.abort()
+        chartAbortRef.current = ac
+        fetchChartData(false, ac.signal)
+        return () => ac.abort()
+    }, [globalSiteFilter, chartPeriod, chartOffset])
+
     const fetchStats = async (isBackground = false) => {
         if (!isBackground) setStatsLoading(true)
         try {
@@ -114,14 +130,27 @@ export default function AdminOverview() {
         finally { setStatsLoading(false) }
     }
 
-    const fetchChartData = async (isBackground = false) => {
+    const fetchChartData = async (isBackground = false, signal = undefined) => {
         if (!isBackground) setChartLoading(true)
         try {
-            const url = globalSiteFilter ? `/admin/dashboard-stats?site_id=${globalSiteFilter}` : '/admin/dashboard-stats'
-            const res = await api.get(url)
-            setChartData(res.data)
-        } catch (e) { console.error(e) }
-        finally { setChartLoading(false) }
+            const params = new URLSearchParams({
+                period: chartPeriod,
+                offset: String(chartOffset),
+            })
+            if (globalSiteFilter) params.set('site_id', globalSiteFilter)
+            const res = await api.get(`/admin/dashboard-stats?${params.toString()}`, signal ? { signal } : undefined)
+            const payload = res.data || {}
+            setChartData(payload)
+            if (chartPeriod === 'auto' && payload.period && (payload.period !== 'auto' || (payload.offset ?? 0) !== chartOffset)) {
+                skipNextChartFetchRef.current = true
+                setChartPeriod(payload.period)
+                setChartOffset(payload.offset ?? 0)
+            }
+        } catch (e) {
+            if (e?.name !== 'CanceledError' && e?.code !== 'ERR_CANCELED') console.error(e)
+        } finally {
+            setChartLoading(false)
+        }
     }
 
     const fetchFleetAlerts = async () => {
@@ -213,12 +242,16 @@ export default function AdminOverview() {
     })
     const siteList = Object.values(siteDistribution)
 
-    // Weekly comparison
+    // Period comparison & unified period displays (7 Zile / Lună, with auto-fallback when today/week is empty)
+    const activePeriodMode = chartPeriod === 'auto' ? (chartData.period || 'month') : chartPeriod
     const daily = chartData.daily || []
-    const thisWeekHours = daily.slice(-7).reduce((s, d) => s + (d.hours || 0), 0)
-    const lastWeekDaily = daily.slice(0, Math.max(0, daily.length - 7))
-    const lastWeekHours = lastWeekDaily.reduce((s, d) => s + (d.hours || 0), 0)
-    const weekChange = lastWeekHours > 0 ? ((thisWeekHours - lastWeekHours) / lastWeekHours * 100) : 0
+    const periodTotalHours = Number(chartData.total_hours ?? daily.reduce((s, d) => s + (d.hours || 0), 0))
+    const weekChange = Number(chartData.change_pct ?? 0)
+    const periodBadgeText = chartData.period_label || (activePeriodMode === 'month' ? 'Lună curentă' : '7 Zile')
+    const displayedPerformers = topPerformers.length > 0
+        ? topPerformers.map((w) => ({ ...w, display_hours: formatTime(w.live_hours), is_live: w.status !== 'terminat' && !w.gps_lost && w.status !== 'gps_pierdut' }))
+        : (chartData.top_performers || []).map((w) => ({ ...w, display_hours: `${w.hours}h`, is_live: false }))
+    const periodSites = chartData.sites || []
 
     // Workers who checked in late (after 8:30 AM)
     const lateArrivals = activeWorkers.filter(w => {
@@ -238,7 +271,7 @@ export default function AdminOverview() {
     const axisTickColor = isDark ? '#9E9EA4' : '#636366'
 
     return (
-        <div className="p-4 sm:p-6 lg:p-7 max-w-[1600px] mx-auto min-h-full">
+        <div className="w-full min-h-full">
             {/* Subtle loading bar at very top */}
             {(statsLoading || workersLoading) && (
                 <div className="fixed top-0 left-0 right-0 z-[999] h-1 overflow-hidden" style={{ backgroundColor: 'var(--tenant-accent-soft)' }}>
@@ -260,9 +293,53 @@ export default function AdminOverview() {
                         </span>
                     </p>
                 </div>
-                <div className="flex items-center gap-2.5 ml-auto">
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
+                    <div className="ui-segmented" role="group" aria-label="Interval global Tablou de Bord">
+                        <button
+                            type="button"
+                            onClick={() => { setChartPeriod('week'); setChartOffset(0) }}
+                            className={`ui-segment ${activePeriodMode === 'week' ? 'ui-segment-active' : ''}`}
+                        >
+                            7 Zile
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => { setChartPeriod('month'); setChartOffset(0) }}
+                            className={`ui-segment ${activePeriodMode === 'month' ? 'ui-segment-active' : ''}`}
+                        >
+                            Lună
+                        </button>
+                    </div>
+                    <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--ui-surface)] border border-[var(--ui-separator-strong)] shadow-sm">
+                        <button
+                            type="button"
+                            aria-label={activePeriodMode === 'month' ? 'Luna anterioară' : 'Săptămâna anterioară'}
+                            onClick={() => {
+                                if (chartPeriod === 'auto') setChartPeriod(activePeriodMode)
+                                setChartOffset((o) => o - 1)
+                            }}
+                            className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[var(--ui-label)] transition-colors"
+                        >
+                            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <span className="px-2 text-xs font-semibold tabular-nums text-[var(--ui-label)] whitespace-nowrap min-w-[116px] text-center">
+                            {chartLoading ? '...' : periodBadgeText}
+                        </span>
+                        <button
+                            type="button"
+                            aria-label={activePeriodMode === 'month' ? 'Luna următoare' : 'Săptămâna următoare'}
+                            disabled={chartOffset >= 0}
+                            onClick={() => {
+                                if (chartPeriod === 'auto') setChartPeriod(activePeriodMode)
+                                setChartOffset((o) => Math.min(0, o + 1))
+                            }}
+                            className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[var(--ui-label)] transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                        >
+                            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                    </div>
                     {lastRefresh && (
-                        <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums hidden sm:inline">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums hidden xl:inline">
                             {t('admin.updated_at')}: {lastRefresh.toLocaleTimeString('ro-RO', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </span>
                     )}
@@ -290,7 +367,14 @@ export default function AdminOverview() {
                         <KPICard label={t('dashboard.working_now')} value={activeCount} icon={Timer} tone="emerald" pulse={activeCount > 0} onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
                         <KPICard label={t('dashboard.on_break')} value={breakCount} icon={Coffee} tone="orange" onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
                         <KPICard label={t('dashboard.hours_today')} value={formatTime(totalHoursToday)} icon={Clock} tone="sky" isText pulse onClick={() => document.getElementById('live-workers-table')?.scrollIntoView({ behavior: 'smooth' })} />
-                        <KPICard label={t('dashboard.hours_week')} value={formatTime(stats.total_hours_week)} icon={TrendingUp} tone="violet" isText onClick={() => navigate('/admin/reports')} />
+                        <KPICard
+                            label={activePeriodMode === 'month' ? `Ore · ${periodBadgeText}` : t('dashboard.hours_week')}
+                            value={formatTime(periodTotalHours > 0 ? periodTotalHours : stats.total_hours_week)}
+                            icon={TrendingUp}
+                            tone="violet"
+                            isText
+                            onClick={() => navigate('/admin/reports')}
+                        />
                     </>
                 )}
             </div>
@@ -302,25 +386,30 @@ export default function AdminOverview() {
 
             {/* Row 2: Weekly Comparison + Live Sites */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6 items-start">
-                {/* Weekly Hours Chart — takes 2 cols */}
+                {/* Weekly / Monthly Hours Chart — takes 2 cols */}
                 <div className="lg:col-span-2 ui-card p-5">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                            <BarChart3 className="w-4 h-4 tenant-text" aria-hidden="true" />
-                            {t('dashboard.weekly_chart')}
-                        </h3>
-                        <div className="flex items-center gap-2">
-                            <span className={`text-xs font-semibold flex items-center gap-1 tabular-nums ${weekChange >= 0 ? 'text-green-600 dark:text-emerald-400' : 'text-red-500'}`}>
-                                {weekChange >= 0 ? <ArrowUpRight className="w-3 h-3" aria-hidden="true" /> : <ArrowDownRight className="w-3 h-3" aria-hidden="true" />}
-                                {Math.abs(weekChange).toFixed(0)}% {t('dashboard.vs_last_week')}
-                            </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                                <BarChart3 className="w-4 h-4 tenant-text shrink-0" aria-hidden="true" />
+                                <span className="truncate">
+                                    Ore Lucrate — {periodBadgeText}
+                                </span>
+                                <span className="text-xs font-semibold tenant-text tabular-nums shrink-0">
+                                    ({periodTotalHours.toFixed(1)}h)
+                                </span>
+                            </h3>
                         </div>
+                        <span className={`text-xs font-semibold flex items-center gap-0.5 tabular-nums ${weekChange >= 0 ? 'text-green-600 dark:text-emerald-400' : 'text-red-500'}`}>
+                            {weekChange >= 0 ? <ArrowUpRight className="w-3 h-3" aria-hidden="true" /> : <ArrowDownRight className="w-3 h-3" aria-hidden="true" />}
+                            {Math.abs(weekChange).toFixed(0)}% {activePeriodMode === 'month' ? 'vs luna trecută' : t('dashboard.vs_last_week')}
+                        </span>
                     </div>
                     <div style={{ width: '100%', height: 250 }}>
                         <ResponsiveContainer>
-                            <ComposedChart data={daily} barSize={36}>
+                            <ComposedChart data={daily} maxBarSize={activePeriodMode === 'month' ? 14 : 36}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
-                                <XAxis dataKey="date" tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} />
+                                <XAxis dataKey="date" interval={activePeriodMode === 'month' ? 2 : 0} tick={{ fontSize: 11, fill: axisTickColor }} axisLine={false} tickLine={false} />
                                 <YAxis yAxisId="left" tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} unit="h" />
                                 <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} unit="" hide />
                                 <Tooltip
@@ -341,6 +430,10 @@ export default function AdminOverview() {
                                     radius={[6, 6, 0, 0]}
                                     cursor="pointer"
                                     onClick={(data) => {
+                                        if (data?.iso_date) {
+                                            navigate(`/admin/reports?date=${data.iso_date}`)
+                                            return
+                                        }
                                         if (!data?.date) return
                                         const [dd, mm] = data.date.split('/')
                                         const year = new Date().getFullYear()
@@ -348,7 +441,7 @@ export default function AdminOverview() {
                                         navigate(`/admin/reports?date=${isoDate}`)
                                     }}
                                 />
-                                <Line yAxisId="left" type="monotone" dataKey="workers" stroke="#f59e0b" strokeWidth={2.5} dot={{ fill: '#f59e0b', r: 4 }} activeDot={{ r: 6 }} />
+                                <Line yAxisId="left" type="monotone" dataKey="workers" stroke="#f59e0b" strokeWidth={2.5} dot={{ fill: '#f59e0b', r: activePeriodMode === 'month' ? 2.5 : 4 }} activeDot={{ r: 6 }} />
                             </ComposedChart>
                         </ResponsiveContainer>
                     </div>
@@ -362,20 +455,15 @@ export default function AdminOverview() {
                     </div>
                 </div>
 
-                {/* Live Site List — same height as chart card */}
+                {/* Live / Period Site List — same height as chart card */}
                 <div className="ui-card p-5 flex flex-col" style={{ height: '360px' }}>
-                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0">
-                        <MapPin className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-                        {t('dashboard.live_sites')}
+                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0 truncate">
+                        <MapPin className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                            {siteList.length > 0 ? t('dashboard.live_sites') : `Șantiere — ${periodBadgeText}`}
+                        </span>
                     </h3>
-                    {siteList.length === 0 ? (
-                        <div className="flex items-center justify-center flex-1 text-slate-400 text-sm">
-                            <div className="text-center">
-                                <Building2 className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" aria-hidden="true" />
-                                <p>{t('dashboard.no_workers_today')}</p>
-                            </div>
-                        </div>
-                    ) : (
+                    {siteList.length > 0 ? (
                         <div className="space-y-3 overflow-y-auto flex-1 pr-0.5">
                             {siteList.sort((a, b) => b.total - a.total).map(site => (
                                 <div key={site.name} className="ui-inset-card p-3 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors">
@@ -409,6 +497,33 @@ export default function AdminOverview() {
                                 </div>
                             ))}
                         </div>
+                    ) : periodSites.length === 0 ? (
+                        <div className="flex items-center justify-center flex-1 text-slate-400 text-sm">
+                            <div className="text-center">
+                                <Building2 className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+                                <p>Nicio activitate în această perioadă</p>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="space-y-3 overflow-y-auto flex-1 pr-0.5">
+                            {(() => {
+                                const maxSiteHrs = Math.max(1, ...periodSites.map((s) => s.hours || 0))
+                                return periodSites.map((site) => (
+                                    <div key={site.name} className="ui-inset-card p-3 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors">
+                                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                                            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate flex-1">{site.name}</span>
+                                            <span className="text-xs font-bold tenant-text tabular-nums shrink-0">{site.hours}h</span>
+                                        </div>
+                                        <div className="flex items-center justify-between text-[11px] text-[var(--ui-label-secondary)] mb-1.5 tabular-nums">
+                                            <span>{site.workers} muncitori</span>
+                                        </div>
+                                        <div className="h-1.5 bg-black/[0.07] dark:bg-white/[0.08] rounded-full overflow-hidden">
+                                            <div className="h-full rounded-full transition-all" style={{ width: `${(site.hours / maxSiteHrs) * 100}%`, background: 'var(--tenant-accent-gradient)' }} />
+                                        </div>
+                                    </div>
+                                ))
+                            })()}
+                        </div>
                     )}
                 </div>
             </div>
@@ -417,9 +532,11 @@ export default function AdminOverview() {
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
                 {/* Hourly Activity */}
                 <div className="ui-card p-5 flex flex-col">
-                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0">
-                        <Activity className="w-4 h-4 text-green-500" aria-hidden="true" />
-                        {t('dashboard.hourly_activity')}
+                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0 truncate">
+                        <Activity className="w-4 h-4 text-green-500 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                            {chartData.hourly_is_today ? t('dashboard.hourly_activity') : `Activitate pe Ore — ${periodBadgeText}`}
+                        </span>
                     </h3>
                     <div className="flex-1 min-h-[180px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -446,17 +563,19 @@ export default function AdminOverview() {
                 {/* Top Performers & Late Arrivals */}
                 <div className="ui-card p-5 flex flex-col max-h-[500px] overflow-y-auto custom-scrollbar">
                     <div className="flex-1">
-                        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0">
-                            <Trophy className="w-4 h-4 text-amber-500" aria-hidden="true" />
-                            {t('dashboard.top_performers_today')}
+                        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 shrink-0 truncate">
+                            <Trophy className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                                {topPerformers.length > 0 ? t('dashboard.top_performers_today') : `Top Performanți — ${periodBadgeText}`}
+                            </span>
                         </h3>
-                        {topPerformers.length === 0 ? (
+                        {displayedPerformers.length === 0 ? (
                             <div className="flex items-center justify-center py-4 text-slate-400 text-sm">
-                                <p>{t('dashboard.no_workers_today')}</p>
+                                <p>Nicio activitate în această perioadă</p>
                             </div>
                         ) : (
                             <div className="space-y-2">
-                                {topPerformers.map((w, idx) => (
+                                {displayedPerformers.map((w, idx) => (
                                     <div key={w.worker_id} className="flex items-center gap-2.5 p-2 rounded-2xl hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors">
                                         <div className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold tabular-nums ${idx === 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-200' :
                                             idx === 1 ? 'bg-slate-200 text-slate-700 dark:bg-white/15 dark:text-slate-200' :
@@ -471,8 +590,8 @@ export default function AdminOverview() {
                                             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{w.site_name}</p>
                                         </div>
                                         <div className="text-right shrink-0 whitespace-nowrap">
-                                            <span className="text-[13px] font-bold tenant-text tabular-nums">{formatTime(w.live_hours)}</span>
-                                            {w.status !== 'terminat' && !w.gps_lost && w.status !== 'gps_pierdut' && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />}
+                                            <span className="text-[13px] font-bold tenant-text tabular-nums">{w.display_hours}</span>
+                                            {w.is_live && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />}
                                         </div>
                                     </div>
                                 ))}
@@ -536,9 +655,9 @@ export default function AdminOverview() {
 
                     {(chartData.activities || []).length > 0 ? (
                         <div className="flex-1">
-                            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
-                                <Zap className="w-4 h-4 text-violet-500" aria-hidden="true" />
-                                {t('dashboard.production_today')}
+                            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2 truncate">
+                                <Zap className="w-4 h-4 text-violet-500 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Producție — {periodBadgeText}</span>
                             </h3>
                             <div className="space-y-2 overflow-y-auto">
                                 {(chartData.activities || []).slice(0, 8).map((act, i) => (
@@ -597,9 +716,9 @@ export default function AdminOverview() {
             {/* Site Distribution Pie + Workers per Day */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
                 <div className="ui-card p-5">
-                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-orange-500" aria-hidden="true" />
-                        {t('dashboard.site_distribution')}
+                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 truncate">
+                        <MapPin className="w-4 h-4 text-orange-500 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Distribuție pe Șantiere — {periodBadgeText}</span>
                     </h3>
                     {(chartData.sites || []).length > 0 ? (
                         <div style={{ width: '100%', height: 220 }}>
@@ -628,22 +747,22 @@ export default function AdminOverview() {
                         <div className="flex items-center justify-center h-48 text-slate-400 text-sm">
                             <div className="text-center">
                                 <Building2 className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" aria-hidden="true" />
-                                <p>{t('dashboard.no_workers_today')}</p>
+                                <p>Nicio activitate în această perioadă</p>
                             </div>
                         </div>
                     )}
                 </div>
 
                 <div className="ui-card p-5">
-                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2">
-                        <Users className="w-4 h-4 text-violet-500" aria-hidden="true" />
-                        {t('dashboard.workers_per_day')}
+                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2 truncate">
+                        <Users className="w-4 h-4 text-violet-500 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Muncitori pe Zi — {periodBadgeText}</span>
                     </h3>
                     <div style={{ width: '100%', height: 220 }}>
                         <ResponsiveContainer>
-                            <BarChart data={daily} barSize={28}>
+                            <BarChart data={daily} maxBarSize={activePeriodMode === 'month' ? 14 : 28}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
-                                <XAxis dataKey="date" tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} />
+                                <XAxis dataKey="date" interval={activePeriodMode === 'month' ? 2 : 0} tick={{ fontSize: 11, fill: axisTickColor }} axisLine={false} tickLine={false} />
                                 <YAxis tick={{ fontSize: 12, fill: axisTickColor }} axisLine={false} tickLine={false} allowDecimals={false} />
                                 <Tooltip
                                     contentStyle={tooltipStyle}

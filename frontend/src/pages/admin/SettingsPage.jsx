@@ -94,7 +94,7 @@ export default function SettingsPage() {
     }
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto">
+        <div className="w-full">
             {/* Header */}
             <div className="mb-5">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Setări</h1>

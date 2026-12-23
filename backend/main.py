@@ -20,7 +20,7 @@ from app.api import (
     admin_material_requests, user_material_requests, user_warehouse, user_notifications,
     alerts, admin_complaints, admin_accommodations, admin_expenses, admin_emergencies,
     admin_leaves, admin_tasks, fleet_fuel, fleet_km, fleet_reports, vehicle_cleaning,
-    admin_deliveries
+    admin_deliveries, admin_payroll, admin_site_progress
 )
 
 import threading
@@ -207,6 +207,26 @@ def _run_migrations(engine):
         "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS plan_tier VARCHAR(50) DEFAULT 'basic';",
         "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS max_users INTEGER;",
         "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS features JSON;",
+        # Additive HR / Payroll fields on users (backward-compatible)
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS hire_date DATE;",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS end_date DATE;",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS work_category VARCHAR(30);",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_salary NUMERIC(10, 2);",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS payroll_currency VARCHAR(10);",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS private_notes TEXT;",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS legacy_external_id VARCHAR(100);",
+        # Payroll indexes
+        "CREATE INDEX IF NOT EXISTS ix_payroll_profiles_org ON payroll_profiles(organization_id);",
+        "CREATE INDEX IF NOT EXISTS ix_payroll_profiles_legacy ON payroll_profiles(organization_id, legacy_id);",
+        "CREATE INDEX IF NOT EXISTS ix_payroll_records_org_month ON payroll_monthly_records(organization_id, month);",
+        "CREATE INDEX IF NOT EXISTS ix_payroll_tx_org_month ON payroll_transactions(organization_id, month);",
+        "CREATE INDEX IF NOT EXISTS ix_payroll_daily_org_month_site ON payroll_daily_entries(organization_id, month, site_name);",
+        # Site progress indexes
+        "CREATE INDEX IF NOT EXISTS ix_site_progress_cfg_org ON site_progress_configs(organization_id);",
+        "CREATE INDEX IF NOT EXISTS ix_site_daily_reports_cfg_date ON site_daily_reports(organization_id, config_id, date);",
+        "CREATE INDEX IF NOT EXISTS ix_site_weekly_reports_cfg ON site_weekly_reports(organization_id, config_id, year, week);",
+        # Bank accounts index
+        "CREATE INDEX IF NOT EXISTS ix_bank_accounts_org ON bank_accounts(organization_id);",
     ]
     try:
         with engine.connect() as conn:
@@ -424,6 +444,8 @@ app.include_router(fleet_km.router, prefix="/api")
 app.include_router(fleet_reports.router, prefix="/api")
 app.include_router(vehicle_cleaning.router, prefix="/api")
 app.include_router(admin_deliveries.router, prefix="/api")
+app.include_router(admin_payroll.router, prefix="/api")
+app.include_router(admin_site_progress.router, prefix="/api")
 
 # ─── User: Sesizari ───────────────────────────────────────────────────────────
 from fastapi import Body

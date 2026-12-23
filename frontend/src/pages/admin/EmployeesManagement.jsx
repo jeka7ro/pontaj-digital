@@ -558,7 +558,7 @@ export default function EmployeesManagement() {
     }
 
     return (
-        <div className="p-4 space-y-5 max-w-7xl mx-auto">
+        <div className="w-full space-y-5">
             <div>
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gestionare Angajați</h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Muncitori, șoferi și personal de câmp</p>

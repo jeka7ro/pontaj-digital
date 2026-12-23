@@ -185,7 +185,7 @@ export default function AccommodationsManagement() {
     if (detailAcc) {
         return (
             <>
-                <div className="p-4 md:p-8 max-w-7xl mx-auto">
+                <div className="w-full">
                     <button onClick={() => setDetailAcc(null)} className="mb-6 flex items-center gap-2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors w-fit">
                         <ChevronLeft className="w-5 h-5" />
                         <span className="font-semibold">Înapoi la Cazări</span>
@@ -403,7 +403,7 @@ export default function AccommodationsManagement() {
     // ─── LIST VIEW ─────────────────────────────────────────────────────────────
     return (
         <>
-            <div className="p-4 md:p-8 max-w-7xl mx-auto">
+            <div className="w-full">
                 {/* Header */}
                 <div className="mb-5">
                     <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{t('accommodations.title')}</h1>

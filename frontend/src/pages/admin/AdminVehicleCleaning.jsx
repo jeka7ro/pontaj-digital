@@ -101,11 +101,11 @@ export default function AdminVehicleCleaning({ vehicleId, vehicleName }) {
     const totalPages = Math.ceil(filteredSessions.length / rowsPerPage);
 
     if (loading) {
-        return <div className="p-8 flex justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div></div>;
+        return <div className="py-12 flex justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--tenant-accent)]"></div></div>;
     }
 
     return (
-        <div className={vehicleId ? '' : 'p-4 md:p-8 max-w-7xl mx-auto'}>
+        <div className="w-full">
             {!vehicleId && (
                 <div className="mb-5">
                     <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Curățenie Auto</h1>

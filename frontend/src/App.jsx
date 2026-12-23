@@ -38,6 +38,8 @@ const WarehouseManagement = lazy(() => import('./pages/admin/WarehouseManagement
 const ComplaintsManagement = lazy(() => import('./pages/admin/ComplaintsManagement'))
 const AccommodationsManagement = lazy(() => import('./pages/admin/AccommodationsManagement'))
 const ExpensesManagement = lazy(() => import('./pages/admin/ExpensesManagement'))
+const PayrollPage = lazy(() => import('./pages/admin/PayrollPage'))
+const SiteProgressPage = lazy(() => import('./pages/admin/SiteProgressPage'))
 const DeliveriesManagement = lazy(() => import('./pages/admin/DeliveriesManagement'))
 const AdminMaterialRequests = lazy(() => import('./pages/admin/AdminMaterialRequests'))
 const AdminEmergencies = lazy(() => import('./pages/admin/AdminEmergencies'))
@@ -176,6 +178,8 @@ function App() {
                         <Route path="complaints" element={<ComplaintsManagement />} />
                         <Route path="accommodations" element={<AccommodationsManagement />} />
                                 <Route path="expenses" element={<ExpensesManagement />} />
+                                <Route path="payroll" element={<PayrollPage />} />
+                                <Route path="site-progress" element={<SiteProgressPage />} />
                                 <Route path="logistics/deliveries" element={<DeliveriesManagement />} />
                                 <Route path="material-requests" element={<AdminMaterialRequests />} />
                                 <Route path="emergencies" element={<AdminEmergencies />} />

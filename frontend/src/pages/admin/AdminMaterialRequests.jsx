@@ -122,7 +122,7 @@ export default function AdminMaterialRequests() {
 
     return (
         <>
-            <div className="p-4 md:p-8 max-w-7xl mx-auto">
+            <div className="w-full">
                 <div className="mb-5">
                     <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Necesar Materiale</h1>
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">{requests.filter(c => c.status === 'pending').length} în așteptare · {requests.length} total</p>

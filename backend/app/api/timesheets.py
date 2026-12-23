@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func, case
+from sqlalchemy import func, case, and_, or_
 from datetime import datetime, timedelta, date
+import calendar
+import unicodedata
 from app.timezone import get_local_now, get_local_today, format_local_iso, DE_TZ
 from typing import List, Optional
 from pydantic import BaseModel
@@ -10,7 +12,7 @@ from app.database import get_db
 from app.models import (
     Timesheet, TimesheetSegment, TimesheetLine, 
     User, Site, Activity, Team, Admin, ConstructionSite,
-    GeofencePause
+    GeofencePause, PayrollDailyEntry, PayrollProfile
 )
 from app.api.admin_auth import get_current_admin, oauth2_scheme
 from app.api.auth import get_current_user
@@ -693,143 +695,399 @@ def get_timesheet_stats(
     }
 
 
-@router.get("/admin/dashboard-stats")
-def get_dashboard_stats(
+_RO_MONTHS = [
+    "", "Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie",
+    "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie",
+]
+
+
+def _norm_site_text(val: Optional[str]) -> str:
+    if not val:
+        return ""
+    s = unicodedata.normalize("NFKD", val).encode("ascii", "ignore").decode("ascii")
+    return " ".join(s.lower().strip().split())
+
+
+def _period_bounds(today: date, period: str, offset: int):
+    if period == "month":
+        total_months = today.year * 12 + (today.month - 1) + offset
+        yr, mo_0 = divmod(total_months, 12)
+        mo = mo_0 + 1
+        start_date = date(yr, mo, 1)
+        end_date = date(yr, mo, calendar.monthrange(yr, mo)[1])
+
+        p_yr, p_mo_0 = divmod(total_months - 1, 12)
+        p_mo = p_mo_0 + 1
+        prev_start = date(p_yr, p_mo, 1)
+        prev_end = date(p_yr, p_mo, calendar.monthrange(p_yr, p_mo)[1])
+        period_label = f"{_RO_MONTHS[mo]} {yr}"
+    else:
+        this_monday = today - timedelta(days=today.weekday())
+        start_date = this_monday + timedelta(days=offset * 7)
+        end_date = start_date + timedelta(days=6)
+        prev_start = start_date - timedelta(days=7)
+        prev_end = start_date - timedelta(days=1)
+        period_label = f"{start_date.strftime('%d.%m')} – {end_date.strftime('%d.%m.%Y')}"
+    return start_date, end_date, prev_start, prev_end, period_label
+
+
+def _compute_period_analytics(
+    db: Session,
+    org_id: str,
+    prev_start: date,
+    start_date: date,
+    end_date: date,
+    today: date,
+    now: datetime,
     site_id: Optional[str] = None,
-    db: Session = Depends(get_db),
-    current_admin: Admin = Depends(get_current_admin)
 ):
-    """Comprehensive dashboard stats with daily breakdown for charts"""
-    from datetime import datetime, timedelta
-    
-    today = get_local_today()
-    now = get_local_now()
-    
-    # ── Bulk Fetch Last 7 Days ──
-    start_date = today - timedelta(days=6)
+    """Single-pass aggregation for [prev_start .. end_date] returning daily series + selected-period breakdowns."""
     ts_query = db.query(Timesheet).filter(
-        Timesheet.organization_id == current_admin.organization_id,
-        Timesheet.date >= start_date,
-        Timesheet.date <= today,
-        Timesheet.owner_type == "USER"
+        Timesheet.organization_id == org_id,
+        Timesheet.date >= prev_start,
+        Timesheet.date <= end_date,
+        Timesheet.owner_type == "USER",
     )
     if site_id:
         ts_query = ts_query.join(TimesheetSegment).filter(TimesheetSegment.site_id == site_id).distinct()
-    all_7d_ts = ts_query.all()
-    
-    ts_ids = [ts.id for ts in all_7d_ts]
-    seg_query = db.query(TimesheetSegment).filter(
-        TimesheetSegment.timesheet_id.in_(ts_ids)
-    )
-    if site_id:
-        seg_query = seg_query.filter(TimesheetSegment.site_id == site_id)
-    all_7d_segs = seg_query.all() if ts_ids else []
-    
-    # Map segments by timesheet_id for fast lookup
-    segs_by_ts = {}
-    for seg in all_7d_segs:
-        segs_by_ts.setdefault(seg.timesheet_id, []).append(seg)
-    
-    # Group timesheets by date
-    ts_by_date = {}
-    for ts in all_7d_ts:
-        ts_by_date.setdefault(ts.date, []).append(ts)
+    ts_rows = ts_query.all()
 
-    # ── Last 7 days breakdown ──
-    daily_data = []
-    for i in range(6, -1, -1):
-        day = today - timedelta(days=i)
-        day_name = day.strftime("%a")
-        day_label = day.strftime("%d/%m")
-        
-        day_timesheets = ts_by_date.get(day, [])
-        day_hours = 0
-        
-        for ts in day_timesheets:
-            segments = segs_by_ts.get(ts.id, [])
-            for seg in segments:
-                # Cap end_time at end of that day (23:59:59) for past days
-                # This prevents unclosed segments from inflating hours across multiple days
-                day_end = datetime(day.year, day.month, day.day, 23, 59, 59)
-                max_end = now if day == today else day_end
-                end_time = seg.check_out_time or max_end
-                # Also cap end_time so it doesn't exceed day boundary
-                end_time = min(end_time, max_end)
-                hours = (end_time - seg.check_in_time).total_seconds() / 3600
-                if seg.break_start_time:
-                    break_end = seg.break_end_time or max_end
-                    break_end = min(break_end, max_end)
-                    bh = (break_end - seg.break_start_time).total_seconds() / 3600
-                    hours -= bh
-                day_hours += max(0, hours)
-        
-        daily_data.append({
-            "day": day_name,
-            "date": day_label,
-            "hours": round(day_hours, 1),
-            "workers": len(day_timesheets)
+    ts_ids = [t.id for t in ts_rows]
+    seg_q = db.query(TimesheetSegment).filter(TimesheetSegment.timesheet_id.in_(ts_ids)) if ts_ids else None
+    if seg_q is not None and site_id:
+        seg_q = seg_q.filter(TimesheetSegment.site_id == site_id)
+    segs = seg_q.all() if seg_q is not None else []
+
+    segs_by_ts = {}
+    for seg in segs:
+        segs_by_ts.setdefault(seg.timesheet_id, []).append(seg)
+
+    site_ids = {seg.site_id for seg in segs if seg.site_id}
+    if site_id:
+        site_ids.add(site_id)
+    sites_map = {
+        s.id: s.name
+        for s in db.query(ConstructionSite).filter(ConstructionSite.id.in_(list(site_ids))).all()
+    } if site_ids else {}
+    target_site_norm = _norm_site_text(sites_map.get(site_id)) if site_id else ""
+
+    hours_by_day = {}
+    workers_by_day = {}
+    gps_seen_user_days = set()
+    gps_seen_site_days = set()
+
+    # Selected-period [start_date .. end_date] breakdowns
+    site_hours = {}
+    site_workers = {}
+    worker_hours = {}
+    worker_site_hours = {}
+    worker_uid_by_key = {}
+    worker_name_by_key = {}
+    period_gps_days = set()
+    today_segs = []
+    period_segs = []
+    period_ts_ids = []
+
+    for ts in ts_rows:
+        d = ts.date
+        day_end = datetime(d.year, d.month, d.day, 23, 59, 59)
+        max_end = now if d == today else day_end
+        ts_segs = segs_by_ts.get(ts.id, [])
+        uid = str(ts.owner_user_id)
+        gps_seen_user_days.add((uid, d))
+        workers_by_day.setdefault(d, set()).add(uid)
+        in_current = start_date <= d <= end_date
+        if in_current:
+            period_ts_ids.append(ts.id)
+            if ts_segs:
+                period_gps_days.add(d)
+
+        for seg in ts_segs:
+            end_time = min(seg.check_out_time or max_end, max_end)
+            hrs = (end_time - seg.check_in_time).total_seconds() / 3600
+            if seg.break_start_time:
+                break_end = min(seg.break_end_time or max_end, max_end)
+                hrs -= (break_end - seg.break_start_time).total_seconds() / 3600
+            hrs = max(0.0, hrs)
+            hours_by_day[d] = hours_by_day.get(d, 0.0) + hrs
+            sname = sites_map.get(seg.site_id, "") or "Necunoscut"
+            sname_norm = _norm_site_text(sname)
+            if sname_norm:
+                gps_seen_site_days.add((uid, d, sname_norm))
+
+            if in_current:
+                period_segs.append((d, seg))
+                if d == today:
+                    today_segs.append(seg)
+                site_hours[sname] = site_hours.get(sname, 0.0) + hrs
+                site_workers.setdefault(sname, set()).add(uid)
+                wkey = f"u:{uid}"
+                worker_hours[wkey] = worker_hours.get(wkey, 0.0) + hrs
+                worker_uid_by_key[wkey] = uid
+                w_sites = worker_site_hours.setdefault(wkey, {})
+                w_sites[sname] = w_sites.get(sname, 0.0) + hrs
+
+    # Merge imported/manual PayrollDailyEntry hours using scalar projection + exact (month, day) filter
+    month_day_clauses = []
+    for y in range(prev_start.year, end_date.year + 1):
+        for m in range(1, 13):
+            last_day = calendar.monthrange(y, m)[1]
+            m_start = date(y, m, 1)
+            m_end = date(y, m, last_day)
+            if m_end < prev_start or m_start > end_date:
+                continue
+            d_lo = max(1, prev_start.day if m_start < prev_start else 1)
+            d_hi = min(last_day, end_date.day if m_end > end_date else last_day)
+            month_day_clauses.append(
+                and_(
+                    PayrollDailyEntry.month == m_start.strftime("%Y-%m"),
+                    PayrollDailyEntry.day >= d_lo,
+                    PayrollDailyEntry.day <= d_hi,
+                )
+            )
+
+    if month_day_clauses:
+        entry_rows = (
+            db.query(
+                PayrollDailyEntry.month,
+                PayrollDailyEntry.day,
+                PayrollDailyEntry.work_value,
+                PayrollDailyEntry.site_id,
+                PayrollDailyEntry.site_name,
+                PayrollDailyEntry.source,
+                PayrollProfile.id,
+                PayrollProfile.user_id,
+                PayrollProfile.full_name,
+            )
+            .join(PayrollProfile, PayrollDailyEntry.profile_id == PayrollProfile.id)
+            .filter(
+                PayrollDailyEntry.organization_id == org_id,
+                or_(*month_day_clauses),
+                PayrollDailyEntry.work_value.isnot(None),
+                PayrollDailyEntry.work_value.notin_(["", "0", "P", "CO", "CM", "ABS", "A", "S", "X"]),
+            )
+            .all()
+        )
+        for m_str, d_int, work_val, e_site_id, e_site_name, e_source, prof_id, prof_uid, prof_name in entry_rows:
+            raw_val = (work_val or "").strip().replace(",", ".")
+            try:
+                hrs = float(raw_val)
+            except ValueError:
+                continue
+            if hrs <= 0:
+                continue
+
+            try:
+                yr_i, mo_i = int(m_str[:4]), int(m_str[5:7])
+                d_obj = date(yr_i, mo_i, d_int)
+            except (ValueError, TypeError):
+                continue
+
+            sname = (e_site_name or "").strip() or "Manual"
+            snorm = _norm_site_text(sname)
+            if site_id:
+                if e_site_id != site_id and (not target_site_norm or target_site_norm[:7] != snorm[:7]):
+                    continue
+
+            uid_str = str(prof_uid) if prof_uid else ""
+            if uid_str:
+                if e_source == "gps" and (uid_str, d_obj) in gps_seen_user_days:
+                    continue
+                if snorm and (uid_str, d_obj, snorm) in gps_seen_site_days:
+                    continue
+
+            hours_by_day[d_obj] = hours_by_day.get(d_obj, 0.0) + hrs
+            worker_key = uid_str or f"prof:{prof_id}"
+            workers_by_day.setdefault(d_obj, set()).add(worker_key)
+
+            if start_date <= d_obj <= end_date:
+                site_hours[sname] = site_hours.get(sname, 0.0) + hrs
+                site_workers.setdefault(sname, set()).add(worker_key)
+                wkey = f"u:{uid_str}" if uid_str else f"prof:{prof_id}"
+                worker_hours[wkey] = worker_hours.get(wkey, 0.0) + hrs
+                if uid_str:
+                    worker_uid_by_key[wkey] = uid_str
+                if prof_name:
+                    worker_name_by_key[wkey] = prof_name
+                w_sites = worker_site_hours.setdefault(wkey, {})
+                w_sites[sname] = w_sites.get(sname, 0.0) + hrs
+
+    # Build prev & current daily series
+    prev_series = []
+    daily_series = []
+    cur = prev_start
+    while cur <= end_date:
+        item = {
+            "day": cur.strftime("%a"),
+            "date": cur.strftime("%d/%m"),
+            "iso_date": cur.isoformat(),
+            "hours": round(hours_by_day.get(cur, 0.0), 1),
+            "workers": len(workers_by_day.get(cur, ())),
+        }
+        if cur < start_date:
+            prev_series.append(item)
+        else:
+            daily_series.append(item)
+        cur += timedelta(days=1)
+
+    # Top 5 performers in selected period
+    top_keys = sorted(worker_hours.keys(), key=lambda k: worker_hours[k], reverse=True)[:5]
+    top_uids = [worker_uid_by_key[k] for k in top_keys if k in worker_uid_by_key]
+    users_info = {
+        str(u.id): u
+        for u in db.query(User.id, User.full_name, User.avatar_path).filter(User.id.in_(top_uids)).all()
+    } if top_uids else {}
+    top_performers = []
+    for k in top_keys:
+        uid = worker_uid_by_key.get(k)
+        u_row = users_info.get(uid) if uid else None
+        wname = (u_row.full_name if u_row else None) or worker_name_by_key.get(k) or "Muncitor"
+        avatar = u_row.avatar_path if u_row else None
+        w_sites = worker_site_hours.get(k, {})
+        main_site = max(w_sites.keys(), key=lambda s: w_sites[s]) if w_sites else "—"
+        top_performers.append({
+            "worker_id": uid or k,
+            "worker_name": wname,
+            "avatar_path": avatar,
+            "site_name": main_site,
+            "hours": round(worker_hours[k], 1),
         })
-    
-    # ── Today's hourly breakdown ──
+
+    # Site distribution in selected period
+    sites_list = [
+        {
+            "name": sname,
+            "workers": len(site_workers.get(sname, ())),
+            "hours": round(shrs, 1),
+        }
+        for sname, shrs in sorted(site_hours.items(), key=lambda kv: kv[1], reverse=True)
+        if len(site_workers.get(sname, ())) > 0
+    ]
+
+    # Hourly breakdown: Today live if active, else period GPS hourly average (06:00..20:00)
+    hourly_is_today = False
     hourly_data = []
-    today_timesheets = ts_by_date.get(today, [])
-    today_segs = [seg for ts in today_timesheets for seg in segs_by_ts.get(ts.id, [])]
-    
-    for hour in range(6, min(now.hour + 1, 21)):
-        hour_time = datetime(today.year, today.month, today.day, hour, 0)
-        active = 0
-        for seg in today_segs:
-            end_t = seg.check_out_time or now
-            if seg.check_in_time <= hour_time < end_t:
-                on_break = False
-                if seg.break_start_time:
-                    be = seg.break_end_time or now
-                    if seg.break_start_time <= hour_time < be:
-                        on_break = True
-                if not on_break:
-                    active += 1
-        hourly_data.append({"hour": f"{hour}:00", "workers": active})
-    
-    # ── Activity breakdown today ──
-    today_ts_ids = [ts.id for ts in today_timesheets]
-    today_lines = db.query(TimesheetLine).filter(
-        TimesheetLine.timesheet_id.in_(today_ts_ids)
-    ).all() if today_ts_ids else []
-    
-    act_ids = list(set([line.activity_id for line in today_lines if line.activity_id]))
-    activities_in_db = db.query(Activity).filter(Activity.id.in_(act_ids)).all() if act_ids else []
-    act_dict = {a.id: a.name for a in activities_in_db}
-    
+    if len(today_segs) > 0 and (start_date <= today <= end_date):
+        hourly_is_today = True
+        for hour in range(6, min(now.hour + 1, 21)):
+            hour_time = datetime(today.year, today.month, today.day, hour, 0)
+            active = 0
+            for seg in today_segs:
+                end_t = seg.check_out_time or now
+                if seg.check_in_time <= hour_time < end_t:
+                    on_break = False
+                    if seg.break_start_time:
+                        be = seg.break_end_time or now
+                        if seg.break_start_time <= hour_time < be:
+                            on_break = True
+                    if not on_break:
+                        active += 1
+            hourly_data.append({"hour": f"{hour}:00", "workers": active})
+    elif period_segs:
+        num_gps_days = max(1, len(period_gps_days))
+        for hour in range(6, 21):
+            hits = 0
+            for d_seg, seg in period_segs:
+                hour_time = datetime(d_seg.year, d_seg.month, d_seg.day, hour, 0)
+                day_end = datetime(d_seg.year, d_seg.month, d_seg.day, 23, 59, 59)
+                max_end = now if d_seg == today else day_end
+                end_t = min(seg.check_out_time or max_end, max_end)
+                if seg.check_in_time <= hour_time < end_t:
+                    on_break = False
+                    if seg.break_start_time:
+                        be = min(seg.break_end_time or max_end, max_end)
+                        if seg.break_start_time <= hour_time < be:
+                            on_break = True
+                    if not on_break:
+                        hits += 1
+            avg_workers = round(hits / num_gps_days, 1)
+            hourly_data.append({"hour": f"{hour}:00", "workers": avg_workers})
+
+    # Activities breakdown across selected period [start_date .. end_date]
+    period_lines = db.query(TimesheetLine).filter(
+        TimesheetLine.timesheet_id.in_(period_ts_ids)
+    ).all() if period_ts_ids else []
+    act_ids = list({line.activity_id for line in period_lines if line.activity_id})
+    act_dict = {
+        a.id: a.name
+        for a in db.query(Activity).filter(Activity.id.in_(act_ids)).all()
+    } if act_ids else {}
     activity_data = {}
-    for line in today_lines:
+    for line in period_lines:
         act_name = act_dict.get(line.activity_id)
         if act_name:
             if act_name not in activity_data:
-                activity_data[act_name] = {"quantity": 0, "unit_type": line.unit_type or "buc"}
-            activity_data[act_name]["quantity"] += float(line.quantity_numeric) if line.quantity_numeric else 0
-            
-    activities_list = [{"name": k, "quantity": round(v["quantity"], 1), "unit_type": v["unit_type"]} for k, v in activity_data.items()]
-    
-    # ── Site breakdown today ──
-    site_data = {}
-    site_ids = list(set([s.site_id for s in today_segs if s.site_id]))
-    sites_in_db = db.query(ConstructionSite).filter(ConstructionSite.id.in_(site_ids)).all() if site_ids else []
-    site_dict = {s.id: s.name for s in sites_in_db}
-    
-    for seg in today_segs:
-        site_name = site_dict.get(seg.site_id)
-        if site_name:
-            site_data[site_name] = site_data.get(site_name, 0) + 1
-            
-    sites_list = [{"name": k, "workers": v} for k, v in site_data.items()]
-    
+                activity_data[act_name] = {"quantity": 0.0, "unit_type": line.unit_type or "buc"}
+            activity_data[act_name]["quantity"] += float(line.quantity_numeric) if line.quantity_numeric else 0.0
+    activities_list = sorted(
+        [{"name": k, "quantity": round(v["quantity"], 1), "unit_type": v["unit_type"]} for k, v in activity_data.items()],
+        key=lambda x: x["quantity"],
+        reverse=True,
+    )
+
     return {
-        "daily": daily_data,
-        "hourly": hourly_data,
-        "activities": activities_list,
+        "daily": daily_series,
+        "prev_daily": prev_series,
         "sites": sites_list,
-        "today_workers": len(today_timesheets),
-        "week_total_hours": round(sum(d["hours"] for d in daily_data), 1)
+        "top_performers": top_performers,
+        "hourly": hourly_data,
+        "hourly_is_today": hourly_is_today,
+        "activities": activities_list,
+        "today_workers": len({s.timesheet_id for s in today_segs}),
+    }
+
+
+@router.get("/admin/dashboard-stats")
+def get_dashboard_stats(
+    site_id: Optional[str] = None,
+    period: str = Query("auto", pattern="^(auto|week|month)$"),
+    offset: int = Query(0, ge=-120, le=0),
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """Comprehensive dashboard stats with selectable week/month breakdown and auto fallback to current month."""
+    org_id = current_admin.organization_id
+    today = get_local_today()
+    now = get_local_now()
+
+    resolved_period = "week" if period == "auto" else period
+    resolved_offset = offset
+
+    start_date, end_date, prev_start, prev_end, period_label = _period_bounds(today, resolved_period, resolved_offset)
+    analytics = _compute_period_analytics(db, org_id, prev_start, start_date, end_date, today, now, site_id=site_id)
+    period_total_hours = round(sum(d["hours"] for d in analytics["daily"]), 1)
+
+    # Auto-fallback: if initial 7-day period has no data, automatically load current month (or previous month if also empty)
+    if period == "auto" and period_total_hours <= 0:
+        resolved_period = "month"
+        resolved_offset = 0
+        start_date, end_date, prev_start, prev_end, period_label = _period_bounds(today, "month", 0)
+        analytics = _compute_period_analytics(db, org_id, prev_start, start_date, end_date, today, now, site_id=site_id)
+        period_total_hours = round(sum(d["hours"] for d in analytics["daily"]), 1)
+        if period_total_hours <= 0:
+            resolved_offset = -1
+            start_date, end_date, prev_start, prev_end, period_label = _period_bounds(today, "month", -1)
+            analytics = _compute_period_analytics(db, org_id, prev_start, start_date, end_date, today, now, site_id=site_id)
+            period_total_hours = round(sum(d["hours"] for d in analytics["daily"]), 1)
+
+    prev_total_hours = round(sum(d["hours"] for d in analytics["prev_daily"]), 1)
+    change_pct = round(((period_total_hours - prev_total_hours) / prev_total_hours * 100.0), 1) if prev_total_hours > 0 else 0.0
+
+    return {
+        "daily": analytics["daily"],
+        "period": resolved_period,
+        "offset": resolved_offset,
+        "period_label": period_label,
+        "total_hours": period_total_hours,
+        "prev_total_hours": prev_total_hours,
+        "change_pct": change_pct,
+        "hourly": analytics["hourly"],
+        "hourly_is_today": analytics["hourly_is_today"],
+        "activities": analytics["activities"],
+        "sites": analytics["sites"],
+        "top_performers": analytics["top_performers"],
+        "today_workers": analytics["today_workers"],
+        "week_total_hours": period_total_hours,
     }
 
 
@@ -1076,7 +1334,7 @@ def get_active_workers(
     # Find last known site for missing workers
     last_site_by_user = {}
     if missing_user_ids:
-        from sqlalchemy import func, case
+        from sqlalchemy import func, case, and_, or_
         subq = db.query(
             Timesheet.owner_user_id,
             func.max(Timesheet.date).label("max_date")
